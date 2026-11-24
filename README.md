@@ -98,7 +98,7 @@ A standing team of Claude Code sessions — one Release Manager, one PRD Manager
 | `/debug` | Systematic debugging workflow |
 | `/apple-verify` | Verify native macOS/iOS features in the signed app with isolated data and device evidence |
 | `/api` | Design REST/GraphQL endpoints |
-| `/modern-web-guidance` | Vendored from GoogleChrome/modern-web-guidance @ `3412685`: modern HTML/CSS/JS best-practice lookup; runs `npx modern-web-guidance@0.0.197` (exact pin, past the 3-day cooldown) |
+| `/modern-web-guidance` | Vendored from GoogleChrome/modern-web-guidance @ `3412685`: modern HTML/CSS/JS best-practice lookup; runs `npx modern-web-guidance@0.0.197` (exact pin, past the 3-day cooldown, no runtime deps). Its description makes web tasks consult it first and add a `### Modern Web Guidance` section to replies; provenance in its `NOTICE` |
 | `/chrome-extensions` | Vendored from the same repo and commit: Manifest V3 extension build and Web Store guidance |
 
 **Git & Workflow**
