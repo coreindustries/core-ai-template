@@ -166,6 +166,15 @@ scripts/scan-secrets.sh --all        # Secret & PII scan
 make complexity                      # Complexity report (fallow, JS/TS; report-only)
 ```
 
+### Native macOS (if applicable — see `.claude/rules-available/macos.md`)
+
+```bash
+{macos_build_command}                # xcodebuild -scheme {scheme} -destination 'platform=macOS' build
+{macos_test_command}                 # xcodebuild test -scheme {scheme} -destination 'platform=macOS'
+{macos_lint_command}                 # swiftlint --strict
+{macos_notarize_command}             # notarytool submit (credentials from keychain, never on disk)
+```
+
 ### Full Quality Pipeline
 
 ```bash
