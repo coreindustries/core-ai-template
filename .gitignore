@@ -34,7 +34,10 @@ Thumbs.db
 xcuserdata/
 DerivedData/
 .build/
-.swiftpm/
+# Not all of .swiftpm/: shared schemes under xcode/xcshareddata/ must be committed.
+.swiftpm/configuration/registries.json
+.swiftpm/xcode/package.xcworkspace/
+.swiftpm/xcode/xcuserdata/
 *.xcarchive
 *.dSYM/
 *.p12
