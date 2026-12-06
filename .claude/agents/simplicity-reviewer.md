@@ -58,7 +58,7 @@ Read in parallel:
 Use these as investigation prompts, not automatic findings or split requirements.
 A finding needs a concrete maintenance or correctness cost in the affected scope.
 
-- [ ] Files > 300 lines (consider splitting)
+- [ ] Files > 300 lines (consider splitting; over 1,000 lines the `code-quality.md` rule applies)
 - [ ] Functions > 30 lines (consider extracting)
 - [ ] Classes > 10 public methods (consider splitting)
 - [ ] Nesting > 3 levels deep (consider early returns or extraction)
