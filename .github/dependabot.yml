@@ -102,6 +102,20 @@ updates:
   #     prefix: "build"
   #     include: "scope"
 
+  # # SwiftPM — needs a Package.swift manifest at `directory` (commit Package.resolved).
+  # # Dependencies declared only in an .xcodeproj are not covered.
+  # - package-ecosystem: "swift"
+  #   directory: "/"
+  #   schedule:
+  #     interval: "weekly"
+  #   cooldown:
+  #     default-days: 3
+  #   labels:
+  #     - "dependencies"
+  #   commit-message:
+  #     prefix: "build"
+  #     include: "scope"
+
   # # Docker — base images pinned by digest; Dependabot bumps the digest.
   # - package-ecosystem: "docker"
   #   directory: "/"
