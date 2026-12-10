@@ -37,6 +37,21 @@ jobs:
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Line cap, project-brief-before-code and the other ratchets
+      # (.claude/ratchets.json). Needs only Node, preinstalled on the runner.
+      - name: Ratchet gates
+        run: node scripts/ratchet.mjs
+
+      # The ratchets require every test file to have a declared runner. These two
+      # run the template tooling's own tests; declare your test command under
+      # "runners" in .claude/ratchets.json.
+      - name: Run template tooling tests
+        run: |
+          node --test 'scripts/tests/*.test.mjs'
+          node --test 'scripts/eval/tests/*.test.mjs'
 
       - name: Setup {language}
         # Python example:
