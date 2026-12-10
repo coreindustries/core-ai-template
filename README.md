@@ -11,7 +11,7 @@ This template establishes a foundation for projects where AI agents are primary 
 - **Architecture Decision Records** (ADRs) with agent-specific fields to prevent undoing intentional choices
 - **Product requirements documentation** (PRD) for maintaining project context
 - **Task tracking** for long-running features and session recovery
-- **44 reusable skills** (slash commands) for common development workflows
+- **46 reusable skills** (slash commands) for common development workflows
 - **Compound engineering** practices adapted from [EveryInc/compound-engineering-plugin](https://github.com/EveryInc/compound-engineering-plugin) — knowledge capture, requirements discovery, and multi-perspective code review
 
 ## Features
@@ -25,7 +25,7 @@ This template establishes a foundation for projects where AI agents are primary 
 ### AI Agent Guidance
 - `CLAUDE.md` - Project-level instructions and coding standards
 - `.claude/agents/` - 11 specialized agents with authority bounds + standardized template
-- `.claude/skills/` - 43 slash commands for common workflows
+- `.claude/skills/` - 46 slash commands for common workflows
 - `.claude/references/` - 17 on-demand references (orchestration patterns, checklists, gitmoji, rule detail)
 - `.claude/mcp.json` - MCP server configuration template
 - `docs/decisions/` - Architecture Decision Records with agent-guidance fields
@@ -98,6 +98,8 @@ A standing team of Claude Code sessions — one Release Manager, one PRD Manager
 | `/debug` | Systematic debugging workflow |
 | `/apple-verify` | Verify native macOS/iOS features in the signed app with isolated data and device evidence |
 | `/api` | Design REST/GraphQL endpoints |
+| `/modern-web-guidance` | Vendored from GoogleChrome/modern-web-guidance @ `3412685`: modern HTML/CSS/JS best-practice lookup; runs `npx modern-web-guidance@0.0.197` (exact pin, past the 3-day cooldown, no runtime deps). Its description makes web tasks consult it first and add a `### Modern Web Guidance` section to replies; provenance in its `NOTICE` |
+| `/chrome-extensions` | Vendored from the same repo and commit: Manifest V3 extension build and Web Store guidance |
 
 **Git & Workflow**
 | Skill | Purpose |
@@ -703,7 +705,7 @@ core-ai-template/
     │   ├── data-integrity-reviewer.md # Data consistency & validation
     │   ├── codebase-researcher.md # Deep codebase analysis
     │   └── ci-triage.md         # Failing check → class / cause / fix (agent lanes)
-    └── skills/                  # Slash commands (44 skills, each <name>/SKILL.md; _shared/ holds the agent-lanes protocol)
+    └── skills/                  # Slash commands (46 skills, each <name>/SKILL.md; _shared/ holds the agent-lanes protocol)
         ├── adr/                 # Architecture Decision Records
         ├── compact/             # Context state snapshots
         ├── feature/             # Full feature lifecycle
@@ -735,6 +737,8 @@ core-ai-template/
         ├── brainstorm/          # Requirements exploration
         ├── context/             # Context budget audit and optimization
         ├── apple-verify/        # Native signed-app acceptance and device verification
+        ├── modern-web-guidance/ # Vendored (Google Chrome): web platform best-practice lookup
+        ├── chrome-extensions/   # Vendored (Google Chrome): Manifest V3 extension guidance
         └── handoff/             # Session-end handoff for context recovery
 ```
 
