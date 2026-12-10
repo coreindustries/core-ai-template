@@ -8,12 +8,12 @@
 //                                       # or on slack, only with --strict
 //   node scripts/ratchet.mjs --strict  # also fail on "slack" (count < baseline)
 //   node scripts/ratchet.mjs --list    # also print every site, incl. allowed
-//   node scripts/ratchet.mjs --update  # lower baselines to match reality;
-//                                       # refuses to raise them; exits 1 if
+//   node scripts/ratchet.mjs --update  # lower baselines and file-line ceilings
+//                                       # to reality; never raises; exits 1 if
 //                                       # any check is still regressed after
 //
 // Config: .claude/ratchets.json (see that file's `_comment` for the full
-// schema — "kind: pattern" / "kind: unreferenced", the declared-runners
+// schema — "kind: pattern" / "unreferenced" / "file-lines" / "brief", the declared-runners
 // contract, why "slack" defaults to a warning, the check-specific
 // `ratchet-allow(<check-id>):` exemption syntax, and the ReDoS-safety
 // caution for writing pattern regexes).
@@ -21,9 +21,13 @@
 // Resolves the repo root via `git rev-parse --show-toplevel`, so it works
 // run from any subdirectory, not just the repo root.
 
-import { readFileSync, writeFileSync, existsSync, readdirSync } from 'node:fs';
+import { readFileSync, writeFileSync, existsSync, readdirSync, lstatSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { join, dirname, basename } from 'node:path';
+
+// What counts as source code for the file-lines and brief checks.
+const CODE_FILE =
+  /\.(bash|c|cc|cjs|clj|cpp|cs|css|cts|dart|ex|exs|go|h|hpp|hs|java|js|jsx|kt|lua|m|mjs|mm|mts|php|ps1|py|rb|rs|scala|scss|sh|sql|svelte|swift|tf|ts|tsx|vue|zig)$/i;
 
 const args = new Set(process.argv.slice(2));
 const LIST = args.has('--list');
@@ -50,6 +54,30 @@ function isSupportedWiringGlob(pattern) {
   return !dirname(pattern).includes('*');
 }
 
+function validateRepoWideCheck(check) {
+  const fail = (msg) => {
+    throw new Error(`check "${check.id}": ${msg}`);
+  };
+  if (check.baseline !== 0) fail('"baseline" must be 0 for this kind');
+  if (!Array.isArray(check.exclude) || check.exclude.some((g) => typeof g !== 'string')) fail('"exclude" must be an array of globs');
+  if (check.kind === 'file-lines') {
+    if (!Number.isInteger(check.maxLines) || check.maxLines < 1) fail('"maxLines" must be a positive integer');
+    const c = check.ceilings;
+    if (c === null || typeof c !== 'object' || Array.isArray(c)) fail('"ceilings" must be an object (can be empty)');
+    for (const [file, n] of Object.entries(c)) {
+      if (!Number.isInteger(n) || n <= check.maxLines) fail(`ceiling for ${file} must be an integer above maxLines`);
+    }
+  } else {
+    if (typeof check.brief !== 'string' || check.brief.length === 0) fail('"brief" must be a file path');
+    if (!Array.isArray(check.sections) || check.sections.length === 0) fail('"sections" must be a non-empty array');
+    for (const s of check.sections) {
+      if (typeof s.heading !== 'string' || (s.require !== undefined && !Array.isArray(s.require))) {
+        fail(`malformed section entry ${JSON.stringify(s)}`);
+      }
+    }
+  }
+}
+
 function validateConfig(cfg) {
   if (!Array.isArray(cfg.roots) || cfg.roots.some((r) => typeof r !== 'string')) {
     throw new Error('"roots" must be an array of strings');
@@ -64,10 +92,12 @@ function validateConfig(cfg) {
     if (!Number.isInteger(check.baseline) || check.baseline < 0) {
       throw new Error(`check "${check.id}": "baseline" must be a non-negative integer, got ${JSON.stringify(check.baseline)}`);
     }
-    if (check.kind !== 'pattern' && check.kind !== 'unreferenced') {
-      throw new Error(`check "${check.id}": "kind" must be "pattern" or "unreferenced", got ${JSON.stringify(check.kind)}`);
+    if (!['pattern', 'unreferenced', 'file-lines', 'brief'].includes(check.kind)) {
+      throw new Error(`check "${check.id}": "kind" must be "pattern", "unreferenced", "file-lines" or "brief", got ${JSON.stringify(check.kind)}`);
     }
-    if (check.kind === 'pattern') {
+    if (check.kind === 'file-lines' || check.kind === 'brief') {
+      validateRepoWideCheck(check);
+    } else if (check.kind === 'pattern') {
       if (!Array.isArray(check.patterns) || check.patterns.length === 0) {
         throw new Error(`check "${check.id}": "patterns" must be a non-empty array`);
       }
@@ -390,7 +420,108 @@ function runUnreferencedCheck(check) {
   return { sites, filesConsidered: testFiles };
 }
 
+// Tracked source files anywhere in the repo (not just `roots`): a size cap or
+// a "brief first" rule that only watched some directories would be easy to miss.
+function trackedCodeFiles(exclude) {
+  const globs = expandGlobs(exclude);
+  return gitLsFiles(['.']).filter((f) => {
+    if (!CODE_FILE.test(f) || matchesAnyGlob(f, globs)) return false;
+    const full = join(repoRoot, f);
+    return existsSync(full) && lstatSync(full).isFile();
+  });
+}
+
+function countLines(content) {
+  if (content.length === 0) return 0;
+  const parts = content.split(/\r\n|\r|\n/).length;
+  return /[\r\n]$/.test(content) ? parts - 1 : parts;
+}
+
+function runFileLinesCheck(check) {
+  const violations = [];
+  const slack = [];
+  const lowered = { ...check.ceilings };
+  const files = trackedCodeFiles(check.exclude);
+  for (const file of files) {
+    const lines = countLines(readFileSync(join(repoRoot, file), 'utf8'));
+    const ceiling = Object.hasOwn(check.ceilings, file) ? check.ceilings[file] : undefined;
+    const limit = ceiling ?? check.maxLines;
+    if (lines > limit) {
+      const what = ceiling === undefined ? `cap ${check.maxLines}` : `recorded ceiling ${ceiling}`;
+      violations.push({ file, line: lines, label: `${lines} lines > ${what} — split the file`, allowed: false });
+    } else if (ceiling !== undefined && lines < ceiling) {
+      slack.push(`${file}: ${lines} lines, ceiling ${ceiling}`);
+      if (lines > check.maxLines) lowered[file] = lines;
+      else delete lowered[file];
+    }
+  }
+  // A ceiling left behind by a deleted or renamed file would be inherited by
+  // whatever is created at that path next.
+  for (const file of Object.keys(check.ceilings)) {
+    if (!files.includes(file)) {
+      slack.push(`${file}: no such tracked source file`);
+      delete lowered[file];
+    }
+  }
+  return { violations, slack, lowered };
+}
+
+function briefProblems(check) {
+  if (!gitLsFiles([check.brief]).includes(check.brief) || !existsSync(join(repoRoot, check.brief))) {
+    return ['missing (or not tracked by git)'];
+  }
+  const text = readFileSync(join(repoRoot, check.brief), 'utf8')
+    .replace(/\r\n/g, '\n')
+    .replace(/<!--[\s\S]*?-->/g, '');
+  const problems = [];
+  if (/\bTBD\b/.test(text)) problems.push('still contains "TBD" placeholders');
+  const sections = new Map();
+  for (const chunk of text.split(/^## +/m).slice(1)) {
+    const [heading, ...body] = chunk.split('\n');
+    sections.set(heading.trim().toLowerCase(), body.join('\n'));
+  }
+  for (const { heading, require = [] } of check.sections) {
+    const body = sections.get(heading.toLowerCase());
+    if (body === undefined) {
+      problems.push(`section "## ${heading}" is missing`);
+    } else if (!body.split('\n').some((l) => l.trim() !== '' && !/^\s*(#|\|[\s|:-]*$)/.test(l))) {
+      problems.push(`section "## ${heading}" is empty`);
+    } else {
+      for (const pattern of require) {
+        if (!new RegExp(pattern, 'im').test(body)) problems.push(`section "## ${heading}" must match /${pattern}/`);
+      }
+    }
+  }
+  return problems;
+}
+
+function runBriefCheck(check) {
+  const code = trackedCodeFiles(check.exclude);
+  if (code.length === 0) return { violations: [], reason: 'no product code yet — brief not required' };
+  const violations = briefProblems(check).map((label) => ({ file: check.brief, line: 1, label, allowed: false }));
+  const reason = violations.length
+    ? `product code exists (e.g. ${code[0]}) but the project brief is not complete`
+    : 'project brief is filled in';
+  return { violations, reason };
+}
+
+function evaluateRepoWideCheck(check) {
+  if (check.kind === 'brief') {
+    const { violations, reason } = runBriefCheck(check);
+    return { check, violations, allowed: [], count: violations.length, severity: violations.length ? 'fail' : 'pass', reason };
+  }
+  const { violations, slack, lowered } = runFileLinesCheck(check);
+  const count = violations.length;
+  let reason = `${count} file(s) over the limit`;
+  // A stale ceiling fails even without --strict: left in place, the file could
+  // grow back to it, so ceilings would not only go down.
+  if (slack.length) reason += `; stale ceilings, run --update — ${slack.join('; ')}`;
+  const severity = count || slack.length ? 'fail' : 'pass';
+  return { check, violations, allowed: [], count, severity, reason, lowered };
+}
+
 function evaluateCheck(check) {
+  if (check.kind === 'file-lines' || check.kind === 'brief') return evaluateRepoWideCheck(check);
   const { sites, filesConsidered } =
     check.kind === 'pattern' ? runPatternCheck(check) : runUnreferencedCheck(check);
   const violations = sites.filter((s) => !s.allowed);
@@ -457,6 +588,11 @@ if (UPDATE) {
   let changed = false;
   for (const r of results) {
     const current = r.check.baseline;
+    if (r.lowered && JSON.stringify(r.lowered) !== JSON.stringify(r.check.ceilings)) {
+      console.log(`\nLowering ${r.check.id} ceilings`);
+      r.check.ceilings = r.lowered;
+      changed = true;
+    }
     if (r.count < current) {
       console.log(`\nLowering ${r.check.id} baseline: ${current} -> ${r.count}`);
       r.check.baseline = r.count;

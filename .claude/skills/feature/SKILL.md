@@ -35,7 +35,7 @@ Full-cycle feature development: PRD creation, implementation, testing, and PR cr
 
 ## Workflow
 
-1. Read `prd/00_technology.md`, the relevant PRD and project rules. Name the requested outcome and reuse existing implementations. Use `--brainstorm` when requested; clarify only material missing requirements. Existing approval remains valid.
+1. Read `prd/00_brief.md` (fill it first if this is the first product code), `prd/00_technology.md`, the relevant PRD and project rules. Name the requested outcome and reuse existing implementations. Use `--brainstorm` when requested; clarify only material missing requirements. Existing approval remains valid.
 2. Use an isolated worktree and the repository's branch conventions. Preserve dirty work. Concurrent writers need exclusive files and independent test databases, ports, volumes and artifact tags; a worktree alone does not isolate these.
 3. Reuse the existing PRD with `--skip-prd` or `--link-prd`; otherwise use `prd/_prd_template.md` for work that needs one. `--prd-only` ends with the PRD. Keep one authoritative issue or task record; link related documents to it.
 4. Follow `CLAUDE.md` role routing: architect when shape is undecided, planner for cross-cutting sequencing. Resolve applicable ownership, retirement, rollback and early seam proof in `.claude/rules/delivery-contract.md` before broad implementation.

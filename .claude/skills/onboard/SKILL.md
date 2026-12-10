@@ -29,6 +29,7 @@ When this skill is invoked:
 
 Read these files in parallel:
 - `CLAUDE.md` (project overview, commands, architecture)
+- `prd/00_brief.md` (goal, success metrics, security limits, architecture)
 - `prd/00_technology.md` (technology choices)
 - `prd/00_index.md` (current features and status)
 - `CONTRIBUTING.md` (contribution workflow)

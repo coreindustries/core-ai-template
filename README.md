@@ -32,6 +32,7 @@ This template establishes a foundation for projects where AI agents are primary 
 
 ### Documentation & Standards
 - `.claude/rules/` + `.claude/rules-available/` - Source of truth for all standards
+- `prd/00_brief.md` - Project brief, required before product code
 - `prd/00_technology.md` - Technology stack template (customize per project)
 - `CONTRIBUTING.md` - Contributor guide with workflow, standards, and AI skill usage
 
@@ -255,7 +256,9 @@ git add .
 git commit -m "chore: initial project setup"
 ```
 
-### Step 2: Configure Tech Stack (3 minutes)
+### Step 2: Research, Brief, Then Tech Stack
+
+Before any product code, search for existing open source and commercial solutions, then fill in [`prd/00_brief.md`](prd/00_brief.md): goal, measurable success metrics, security limits, architecture and an adopt / buy / build decision. `/init` walks through this. CI fails once product code exists without a filled-in brief. Test design questions with short throwaway experiments in `spikes/`, and delete them once answered.
 
 Edit `prd/00_technology.md` with your technology choices. See examples below (Python, TypeScript, Go).
 
@@ -304,7 +307,8 @@ make setup
 
 ```bash
 cp .github/workflows/ci.yml.example .github/workflows/ci.yml
-# Edit ci.yml and replace {placeholders} with your commands
+# Edit ci.yml and replace {placeholders} with your commands.
+# Keep the "Ratchet gates" step: it enforces the line cap and the brief.
 # Uncomment your stack in .github/dependabot.yml
 ```
 

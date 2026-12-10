@@ -7,7 +7,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What This Is
 
-This is a **project template** for AI agent-assisted development. There is no `src/` or `tests/` directory yet — those are created when the template is used for a specific project. The first step for any new project is filling in `prd/00_technology.md` with technology choices, then replacing `{placeholder}` commands throughout.
+This is a **project template** for AI agent-assisted development. There is no `src/` or `tests/` directory yet — those are created when the template is used for a specific project. A new project starts with `/init`: research existing solutions, fill in `prd/00_brief.md`, then `prd/00_technology.md` and the `{placeholder}` commands.
 
 ## Document Hierarchy
 
@@ -21,6 +21,7 @@ CLAUDE.md (this file)          → Top-level guidance, commands, architecture
 ├── .gitleaks.toml             → Secret & PII scanning config (gitleaks)
 ├── prd/
 │   ├── 00_index.md            → Feature tracking, tech stack summary
+│   ├── 00_brief.md            → Goal, metrics, security, architecture (CI-gated)
 │   ├── 00_technology.md       → TEMPLATE: technology choices + all commands
 │   ├── _prd_template.md       → PRD template for new features
 │   ├── _task_template.md      → Task tracking template
@@ -158,7 +159,7 @@ When resuming after context compression, use `/resume` or follow manually:
 
 ## Template Setup
 
-See README.md "Getting Started" for the full 7-step setup. Key steps: fill in `prd/00_technology.md`, replace `{placeholder}` values, enable platform rules (`make enable-*`), run `make setup`.
+See README.md "Getting Started" for the full 7-step setup. Key steps: fill in `prd/00_brief.md` and `prd/00_technology.md`, replace `{placeholder}` values, enable platform rules (`make enable-*`), run `make setup`.
 
 ## Current State
 <!-- MACHINE UPDATED — do not edit manually -->

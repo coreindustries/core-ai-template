@@ -27,6 +27,9 @@
   agree. Mark historical decisions as superseded and link their replacement
   without rewriting historical evidence. Keep reconciliation within the affected
   responsibility; necessary coexistence follows `delivery-contract.md`.
+- **Iterate without cruft.** Edit `prd/00_brief.md` in place, test a design in a
+  time-boxed spike under `spikes/`, and remove what a new design supersedes in
+  the same PR.
 
 
 ## DRY Principle (Don't Repeat Yourself)
@@ -51,12 +54,9 @@ retirement requirements in `delivery-contract.md` before adding another mechanis
 - **One responsibility per module, one owner per piece of state.** Name the module
   that owns a behavior before you change it. If two modules write the same state or
   launch the same process, consolidate them instead of keeping them in sync.
-- **Do not grow a large file.** Add new behavior in a new module with a focused name
-  and import it. When you change a file over 1,000 lines, extract the unit you are
-  changing into its own module if the extraction is local and its tests keep passing
-  (move any test patch targets with it), in the same PR as a separate commit made
-  first. If the extraction is not local, make the smallest change the fix needs and
-  file a follow-up for the split; do not refuse a needed fix.
+- **Source files are capped at 1,000 lines** (CI: `file-length` in
+  `.claude/ratchets.json`). Extract by responsibility before reaching it. A file
+  already over is held at a recorded ceiling that only goes down.
 - **Thin entry points.** CLI, API route and job code parse input and delegate;
   decisions live in functions that can be tested without I/O.
 - **Dependencies point one way.** A lower-level module never imports a higher-level
