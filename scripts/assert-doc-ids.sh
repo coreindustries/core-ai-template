@@ -23,7 +23,7 @@ HEAD="${2:-HEAD}"
 # Known limitation: day-of-month is range-checked (01-31), not calendar-checked,
 # so 2026-02-31 passes. A bad date cannot cause a collision, which is the point.
 ID_DIRS='^(prd|docs/decisions)/[^/]+\.md$'
-NOT_AN_ID='^(prd/(_[^/]*[Tt][Ee][Mm][Pp][Ll][Aa][Tt][Ee][^/]*\.md|00_index\.md|00_technology\.md)|docs/decisions/(index\.md|README\.md|adr-template\.md))$'
+NOT_AN_ID='^(prd/(_[^/]*[Tt][Ee][Mm][Pp][Ll][Aa][Tt][Ee][^/]*\.md|00_index\.md|00_brief\.md|00_technology\.md)|docs/decisions/(index\.md|README\.md|adr-template\.md))$'
 DATE_SLUG='/[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])-[a-z0-9][a-z0-9-]*\.md$'
 
 # --no-renames: a rename shows up as an addition of its new name.

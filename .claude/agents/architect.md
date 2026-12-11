@@ -36,7 +36,7 @@ reading.
 
 ## 2. Do not reinvent what the stack already does
 
-Read `prd/00_technology.md` for the chosen stack, then `docs/decisions/` for the ADRs that
+Read `prd/00_brief.md` for the goal and limits, `prd/00_technology.md` for the chosen stack, then `docs/decisions/` for the ADRs that
 say why the current patterns exist and what must not change. A running process is for
 observing state, never for learning semantics — read the docs and the source.
 

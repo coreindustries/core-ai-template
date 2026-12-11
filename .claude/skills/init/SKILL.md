@@ -2,7 +2,7 @@
 name: init
 description: >-
   Initialize a new project from this template: directory structure, configuration, and
-  boilerplate, plus filling in prd/00_technology.md. Use once, on a fresh clone, before
+  boilerplate, after researching existing solutions and writing prd/00_brief.md. Use once, on a fresh clone, before
   any feature work. Do not use on an initialized project — adding a module later is
   `/scaffold`.
 ---
@@ -30,9 +30,8 @@ When this skill is invoked:
 ### Agent Behavior
 
 **Autonomy:**
-- Complete project setup end-to-end
-- Make reasonable technology choices based on template
-- Configure all tooling without prompting
+- After the user agrees the brief, complete setup end-to-end: choose technology
+  that fits the brief and configure tooling without further prompting
 
 **Quality:**
 - Follow best practices for the chosen stack
@@ -41,27 +40,42 @@ When this skill is invoked:
 
 ### Initialization Process
 
-1. **Validate project name**:
+Steps 1 and 2 come before any product code. CI (`node scripts/ratchet.mjs`) fails
+once product code exists without a filled-in brief.
+
+1. **Research existing solutions**: search open source AND commercial options for
+   the goal. Open each source; do not rely on memory. Record options, links and
+   why each does or does not fit, then one decision: `adopt` (use an open source
+   project), `buy` (a commercial product) or `build`. Build only with a stated
+   reason the others fail. If the decision is to adopt or buy, scaffold only the
+   integration, or stop.
+
+2. **Write the brief**: fill `prd/00_brief.md` (goal, measurable success metrics,
+   security limits, architecture, the decision above). Ask the user for what you
+   cannot infer; do not invent metrics or limits. Get their agreement before
+   continuing. Later design changes edit this file in place.
+
+3. **Validate project name**:
    - Must be kebab-case
    - Must not conflict with existing directories
    - Must be valid package name
 
-2. **Determine stack** (if not specified):
+4. **Determine stack** (if not specified):
    - Ask user preference
    - Or detect from context
 
-3. **Create project structure**
+5. **Create project structure**
 
-4. **Initialize version control**:
+6. **Initialize version control**:
    ```bash
    git init
    git add .
    git commit -m "chore: initial project setup"
    ```
 
-5. **Install dependencies**
+7. **Install dependencies**
 
-6. **Verify setup**:
+8. **Verify setup**:
    ```bash
    {test_command}
    {lint_command}
@@ -252,6 +266,7 @@ ln -s ../rules-available/security-owasp.md .claude/rules/security-owasp.md
 
 ### Post-Init Checklist
 
+- [ ] `prd/00_brief.md` filled in, with research sources and the decision
 - [ ] Project structure created
 - [ ] Platform-specific rules symlinked
 - [ ] Dependencies installed

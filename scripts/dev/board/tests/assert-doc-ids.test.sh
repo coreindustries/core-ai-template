@@ -62,7 +62,7 @@ case_ "no doc changes passes"                    0
 case_ "date+slug PRD passes"                     0 prd/2026-09-24-oauth-login.md
 case_ "date+slug ADR passes"                     0 docs/decisions/2026-09-24-queue-backend.md
 case_ "task files are not IDs"                   0 prd/tasks/oauth_tasks.md
-case_ "template/index files are not IDs"         0 prd/00_technology.md prd/_task_template.md docs/decisions/README.md
+case_ "template/index files are not IDs"         0 prd/00_brief.md prd/00_technology.md prd/_task_template.md docs/decisions/README.md
 case_ "new numbered PRD fails"                   1 prd/06-next-thing.md
 case_ "new numbered ADR fails"                   1 docs/decisions/0002-next-thing.md
 case_ "PRD- prefixed numbered fails"             1 prd/PRD-07-thing.md

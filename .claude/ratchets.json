@@ -141,7 +141,16 @@
     "",
     "When a project adopts a linter, prefer its native rule over the pattern",
     "entry below (ruff S110 for Python, eslint no-empty for JS/TS) — see",
-    "'Enforcement' in .claude/rules/error-handling.md."
+    "'Enforcement' in .claude/rules/error-handling.md.",
+    "",
+    "kind 'file-lines': no tracked source file anywhere in the repo may exceed",
+    "maxLines. 'ceilings' records files that were already over; they may shrink,",
+    "never grow. Adding or raising a ceiling is a hand edit a reviewer must accept.",
+    "A stale ceiling (file shrank or is gone) fails even without --strict.",
+    "",
+    "kind 'brief': once a tracked source file exists outside 'exclude' (template",
+    "tooling and spikes/), prd/00_brief.md must exist with every listed section",
+    "filled and no 'TBD'. It proves presence, not quality; review judges that."
   ],
 
   "roots": ["src", "tests", "scripts"],
@@ -209,6 +218,65 @@
         {
           "covers": ["scripts/eval/tests/*.test.mjs"],
           "by": "node --test 'scripts/eval/tests/*.test.mjs'"
+        }
+      ]
+    },
+    {
+      "id": "file-length",
+      "kind": "file-lines",
+      "baseline": 0,
+      "maxLines": 1000,
+      "exclude": [
+        "**/node_modules/**",
+        "**/vendor/**",
+        "**/dist/**",
+        "**/generated/**",
+        "**/*.min.js"
+      ],
+      "ceilings": {
+        "scripts/dev/board/board.sh": 2106,
+        "scripts/dev/board/tests/board.test.sh": 1915,
+        "scripts/dev/board/tests/pr-watch.test.sh": 1083,
+        "scripts/dev/board/tests/issue-watch.test.sh": 1014
+      }
+    },
+    {
+      "id": "project-brief-before-code",
+      "kind": "brief",
+      "baseline": 0,
+      "brief": "prd/00_brief.md",
+      "exclude": [
+        "scripts/**",
+        ".claude/**",
+        ".github/**",
+        "tools/comms/**",
+        "evals/**",
+        "spikes/**",
+        "docs/**",
+        "**/node_modules/**"
+      ],
+      "sections": [
+        {
+          "heading": "Goal"
+        },
+        {
+          "heading": "Success metrics",
+          "require": [
+            "\\d"
+          ]
+        },
+        {
+          "heading": "Security limits"
+        },
+        {
+          "heading": "Architecture"
+        },
+        {
+          "heading": "Research and decision",
+          "require": [
+            "https?://",
+            "^\\s*Decision:\\s*(adopt|buy|build)\\b(?!\\s*(\\||/|or\\b))"
+          ]
         }
       ]
     }

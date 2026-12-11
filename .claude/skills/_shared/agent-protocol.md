@@ -191,7 +191,7 @@ Ownership runs from `gh pr create` to merged.
    | `check-cancelled` | a gate was cancelled and never re-ran on this head. Re-run it (`gh run rerun <id>`). A cancelled run is not a pass |
    | `conflict` / `behind` | merge the default branch into yours (never rebase or force-push), resolve keeping both sides' intent, run the targeted tests, push |
    | `draft-green` | **not green yet** — a draft runs a subset of CI. Run `judge` if not done since the last change; fix P1/P2; then `gh pr ready <pr>` and keep watching |
-   | `ready` | the full rollup passed on the current head after leaving draft. One line to the operator: PR, what it does, proof, `needs input: merge click` — then keep watching |
+   | `ready` | the full rollup passed on the current head after leaving draft. Re-read the PR's live state first (a watch event can be stale; never ask about a merged PR). One line to the operator: PR, what it does, proof, `needs input: merge click` — then keep watching |
    | `merged` | `board.sh state <issue> built`; `needs-deploy` if deploy-bound; hand off to the release lane (§8); then `scripts/dev/board/wt-clean.sh --pr <pr>` in the same turn |
    | `closed` | read the last comments to learn why; `board.sh release` or re-plan |
 
@@ -200,7 +200,8 @@ Ownership runs from `gh pr create` to merged.
    draft's rollup or an uncounted `gh pr checks` list.
 6. Never name a failure cause without reading that job's log (`ci-triage` does this). Green on the
    default branch plus red on yours means merge the default branch, not a code fix.
-7. **Before ending with PRs still open:** post a `handoff:` on each linked issue.
+7. **Every open PR keeps an owner and a next action.** Before ending with PRs still open, post a
+   `handoff:` on each linked issue naming both.
 8. **Worktree cleanup belongs to the PR's owner.** `wt-clean.sh --pr <pr>` on merge, and
    `wt-clean.sh --agent <NAME>` at session end. It removes a worktree only when its PR is MERGED,
    the worktree is clean, and its HEAD is inside the merged PR head (squash merges make ancestry to

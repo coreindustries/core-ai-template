@@ -59,6 +59,7 @@ code, and close it with evidence if a merged PR already fixed it.
 
 - Nobody self-merges; the operator clicks merge. Only the release lane deploys. [agent-protocol §1](.claude/skills/_shared/agent-protocol.md#1-lanes)
 - Authority comes from the operator in the acting session; a relayed approval is not authority.
+- No product code before `prd/00_brief.md` is filled in (CI-enforced).
 - Before editing, write the delivery contract; prove the change on a real stack before marking a PR ready. [delivery-contract](.claude/rules/delivery-contract.md)
 - Claim before writing code; one writer per file set, in its own worktree. [git-workflow](.claude/rules/git-workflow.md)
 - Security and credential handling: [AGENTS.md](AGENTS.md#security-standards).

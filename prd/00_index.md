@@ -2,6 +2,7 @@
 
 ## Tech Stack
 
+- [ ] 00_brief.md - Project brief (TEMPLATE - fill in before product code)
 - [ ] 00_technology.md - Technology stack (TEMPLATE - fill in for your project)
 
 > **Fill in when implementing for a specific project**
