@@ -30,6 +30,21 @@
 .DS_Store
 Thumbs.db
 
+# Xcode / SwiftPM (native macOS & iOS)
+xcuserdata/
+DerivedData/
+.build/
+# Not all of .swiftpm/: shared schemes under xcode/xcshareddata/ must be committed.
+.swiftpm/configuration/registries.json
+.swiftpm/xcode/package.xcworkspace/
+.swiftpm/xcode/xcuserdata/
+*.xcarchive
+*.dSYM/
+*.p12
+*.p8
+*.provisionprofile
+*.mobileprovision
+
 # Dependencies (language-specific - uncomment as needed)
 # Python
 # __pycache__/
