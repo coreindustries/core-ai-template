@@ -56,25 +56,37 @@ You never deploy or merge.
    **only the relevant PRD section** (`grep -n` the FR id, then a ranged read).
 2. **Re-measure the premise.** Still unbuilt on the default branch? If built: comment the evidence,
    `board.sh state <n> dropped`, move on.
-3. **`architect`**, unless the shape is obviously not in question: does the platform or an existing
-   dependency already do this? What should be composed or deleted? Record the reuse rung in the issue.
-4. **`planner`** if it touches more than 2 modules, a schema, or has non-obvious ordering.
-5. **Draft PR as the claim** before implementation (protocol §7.1).
-6. **Write the delivery contract** into the PR body now (`.claude/rules/delivery-contract.md`):
+3. **Restate the feature as a goal and a success KPI, and save it.** One sentence of goal (the
+   outcome for a user or operator, not the implementation) and one measurable KPI with how it is
+   read. Write both into the issue body now (edit it; a comment is not enough). Every later step,
+   the proof and the judge's review are measured against it. No measurable KPI: use the
+   `needs-decision` path in §2; do not invent one.
+4. **Reuse before you create, then pick the simplest.** Search for an existing pattern, module or
+   code block to reuse or update, in this order: a config key or capability of the platform or an
+   existing dependency, an existing module here, then new code. Record what you found and the rung
+   you landed on in the issue, with why the rung above did not work. Then choose the simplest
+   solution that meets the goal and KPI, and state what you are leaving out. This applies even when
+   `architect` is skipped.
+5. **`architect`**, unless the shape is obviously not in question: does the platform or an existing
+   dependency already do this? What should be composed or deleted? Confirm or correct the reuse rung
+   from step 4.
+6. **`planner`** if it touches more than 2 modules, a schema, or has non-obvious ordering.
+7. **Draft PR as the claim** before implementation (protocol §7.1).
+8. **Write the delivery contract** into the PR body now (`.claude/rules/delivery-contract.md`):
    invariant, runtime boundaries, every writer and caller, silent fallback paths, real proof plus the
    log line that would prove it failed. A cost-bearing feature ships default-off, with a killswitch
    read at execution time.
-7. **Implement in the claimed worktree**, delegating bounded independent work when useful under
+9. **Implement in the claimed worktree**, delegating bounded independent work when useful under
    protocol §6 and the contract. Capture a real data sample before writing fixtures, use negative controls for material regressions under `.claude/rules/testing.md`, and
    run the targeted tests (the `tests` table in the config). Split across parallel agents only when
    file sets don't overlap.
-8. Commit yourself, explicit paths.
-9. **`judge`** reviews the whole diff. P1/P2 go back to an implementer, then re-judge. Record declined
+10. Commit yourself, explicit paths.
+11. **`judge`** reviews the whole diff. P1/P2 go back to an implementer, then re-judge. Record declined
    P3s, with a reason, in the PR body.
-10. `make -C <pr-worktree> pr-check BODY=<body.md>`, push, and babysit per protocol §7 until merged.
+12. `make -C <pr-worktree> pr-check BODY=<body.md>`, push, and babysit per protocol §7 until merged.
     On merge: `board.sh state <n> built`, `needs-deploy` if deploy-bound, and a `## Real Proof` the
     Release Manager can run.
-11. `/clear`, then `board.sh next`.
+13. `/clear`, then `board.sh next`.
 
 ## 4. Lane rules
 
