@@ -142,6 +142,28 @@ db-diff: ## Show schema drift between local migrations and a linked remote
 check-migrations: ## Verify migration conventions
 	@scripts/assert-migration-conventions.sh
 
+check-branch: ## Verify this branch's PR is still open before pushing (see .claude/rules/git-workflow.md)
+	@command -v gh >/dev/null 2>&1 || (echo "  gh not installed — cannot verify PR state. Check before pushing: see .claude/rules/git-workflow.md" && exit 1)
+	@branch=$$(git branch --show-current); \
+	test -n "$$branch" || (echo "  detached HEAD — checkout a branch first" && exit 1); \
+	slug=$$(git remote get-url origin | sed -E 's#^.*github\.com[:/]##; s#\.git$$##'); \
+	owner=$$(echo "$$slug" | cut -d/ -f1); \
+	pr=$$(gh api "repos/$$slug/pulls?head=$$owner:$$branch&state=all&per_page=1" \
+	      --jq '.[0] // empty | "\(.number) \(.state) \(.merged_at)"' 2>/dev/null); \
+	if [ -z "$$pr" ] || [ "$$pr" = "null" ]; then \
+	  echo "  no PR for $$branch — safe to push"; \
+	else \
+	  set -- $$pr; \
+	  if [ "$$3" != "null" ]; then \
+	    echo "  PR #$$1 is MERGED ($$3) — do not push."; \
+	    echo "  Branch off the default branch and move the commit: .claude/rules/git-workflow.md"; exit 1; \
+	  elif [ "$$2" = "closed" ]; then \
+	    echo "  PR #$$1 is CLOSED and not merged — stop and ask before pushing."; exit 1; \
+	  else \
+	    echo "  PR #$$1 is OPEN — safe to push"; \
+	  fi; \
+	fi
+
 # =============================================================================
 # Testing
 # =============================================================================

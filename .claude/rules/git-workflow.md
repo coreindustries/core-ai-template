@@ -79,6 +79,37 @@ Co-Authored-By: Claude <noreply@anthropic.com>
 - The `commit-msg` hook accepts the leading emoji as part of the
   validation regex; commits without a Gitmoji are rejected.
 
+## Pushing to a Branch That Already Has a PR
+
+Re-check the PR's state before **every** push to that branch, not just the first:
+
+```bash
+make check-branch
+```
+
+The failure this prevents is silent. A squash merge does not close the source
+branch, and git does not reject a later push to it — the push succeeds, prints a
+normal ref update, and the commit lands where `main` will never see it. Nothing
+errors, so nothing prompts you to look. (Observed: a handoff doc pushed onto the
+#495 branch after that PR merged, orphaned at `8ca86e5`, recovered only because
+someone went looking for it.)
+
+- **Merged** → the branch is finished. Start again from the default branch and move
+  the commit: `git fetch origin main && git checkout -B <branch> origin/main &&
+  git cherry-pick <sha>`.
+- **Closed, not merged** → stop and ask. Someone decided against this change;
+  re-pushing silently resumes work that may have been abandoned on purpose.
+
+Checking by hand uses REST, not porcelain (`gh pr view` needs GraphQL, which these
+sessions cannot reach). REST reports a merged PR as `state: "closed"`, so read
+`merged_at` — `state` alone cannot tell merged from closed-unmerged, which is the
+whole distinction above:
+
+```bash
+gh api "repos/{owner}/{repo}/pulls?head={owner}:{branch}&state=all" \
+  --jq '.[0] // empty | "#\(.number) state=\(.state) merged_at=\(.merged_at)"'
+```
+
 ## Git Hygiene Checklist
 
 - [ ] Gitmoji prefix matches the type
@@ -88,3 +119,4 @@ Co-Authored-By: Claude <noreply@anthropic.com>
 - [ ] No unrelated changes in commits
 - [ ] Existing changes preserved (not reverted)
 - [ ] Commit is atomic (single logical change)
+- [ ] `make check-branch` re-run if the branch already has a PR
