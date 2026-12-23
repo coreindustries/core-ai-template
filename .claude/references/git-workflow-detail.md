@@ -15,16 +15,31 @@ branch, and git does not reject a later push to it — the push succeeds, prints
 normal ref update, and the commit lands where the default branch will never see
 it. Nothing errors, so nothing prompts a second look.
 
-Observed: a handoff doc pushed onto the #495 branch after that PR merged,
-orphaned at `8ca86e5`, recovered only because someone went looking for it.
+Observed in another repository: a handoff doc pushed onto a branch after its PR
+had merged, orphaned on a commit no branch pointed at, found only because someone
+went looking for it. The PR and commit ids are not from this repo; don't look them
+up here.
 
 ### What to do with each result
 
 | Result | Action |
 |---|---|
 | No PR, or PR open | Push. |
-| **Merged** | The branch is finished. Start again from the default branch and move the commit: `git fetch origin main && git checkout -B <branch> origin/main && git cherry-pick <sha>`. |
+| **Merged** | The branch is finished. Move the commit to a **new** branch — reusing the name leaves the merged PR as the newest one for that head, so `check-branch` would refuse it forever. |
 | **Closed, not merged** | Stop and ask. Someone decided against this change; re-pushing silently resumes work that may have been abandoned on purpose. |
+
+### Recovering a commit from a merged branch
+
+```bash
+git remote set-head origin --auto      # a fresh clone often has no origin/HEAD
+base=$(git symbolic-ref --short refs/remotes/origin/HEAD | sed 's#^origin/##')
+git fetch origin "$base"
+git checkout -b <new-branch-name> "origin/$base"
+git cherry-pick <sha>
+```
+
+Use a name you have not used before. `check-branch` resolves a branch's PR by
+head name, so a recreated branch still matches its merged PR.
 
 ### Checking by hand
 
