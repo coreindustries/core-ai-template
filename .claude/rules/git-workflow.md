@@ -79,6 +79,14 @@ Co-Authored-By: Claude <noreply@anthropic.com>
 - The `commit-msg` hook accepts the leading emoji as part of the
   validation regex; commits without a Gitmoji are rejected.
 
+## Pushing to a Branch That Already Has a PR
+
+Run `make check-branch` before **every** push to a branch with a PR, not just the
+first: a squash merge leaves the branch open and git accepts a later push, so the
+commit lands where the default branch never sees it. Merged → move the commit to a
+fresh branch; closed-unmerged → stop and ask.
+See `.claude/references/git-workflow-detail.md`.
+
 ## Git Hygiene Checklist
 
 - [ ] Gitmoji prefix matches the type
@@ -88,3 +96,4 @@ Co-Authored-By: Claude <noreply@anthropic.com>
 - [ ] No unrelated changes in commits
 - [ ] Existing changes preserved (not reverted)
 - [ ] Commit is atomic (single logical change)
+- [ ] `make check-branch` re-run if the branch already has a PR
