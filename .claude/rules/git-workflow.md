@@ -81,34 +81,11 @@ Co-Authored-By: Claude <noreply@anthropic.com>
 
 ## Pushing to a Branch That Already Has a PR
 
-Re-check the PR's state before **every** push to that branch, not just the first:
-
-```bash
-make check-branch
-```
-
-The failure this prevents is silent. A squash merge does not close the source
-branch, and git does not reject a later push to it — the push succeeds, prints a
-normal ref update, and the commit lands where `main` will never see it. Nothing
-errors, so nothing prompts you to look. (Observed: a handoff doc pushed onto the
-#495 branch after that PR merged, orphaned at `8ca86e5`, recovered only because
-someone went looking for it.)
-
-- **Merged** → the branch is finished. Start again from the default branch and move
-  the commit: `git fetch origin main && git checkout -B <branch> origin/main &&
-  git cherry-pick <sha>`.
-- **Closed, not merged** → stop and ask. Someone decided against this change;
-  re-pushing silently resumes work that may have been abandoned on purpose.
-
-Checking by hand uses REST, not porcelain (`gh pr view` needs GraphQL, which these
-sessions cannot reach). REST reports a merged PR as `state: "closed"`, so read
-`merged_at` — `state` alone cannot tell merged from closed-unmerged, which is the
-whole distinction above:
-
-```bash
-gh api "repos/{owner}/{repo}/pulls?head={owner}:{branch}&state=all" \
-  --jq '.[0] // empty | "#\(.number) state=\(.state) merged_at=\(.merged_at)"'
-```
+Run `make check-branch` before **every** push to a branch with a PR, not just the
+first: a squash merge leaves the branch open and git accepts a later push, so the
+commit lands where the default branch never sees it. Merged → move the commit to a
+fresh branch; closed-unmerged → stop and ask.
+See `.claude/references/git-workflow-detail.md`.
 
 ## Git Hygiene Checklist
 
