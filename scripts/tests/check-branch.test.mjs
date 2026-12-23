@@ -17,11 +17,19 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, writeFileSync, chmodSync, rmSync } from 'node:fs';
+import { mkdtempSync, writeFileSync, chmodSync, rmSync, symlinkSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
 
 const SCRIPT = resolve('scripts/check-branch.sh');
+
+// The stub dir is the ENTIRE PATH, so `gh` is present only when this file puts
+// it there. Leaving a system dir on PATH made the "gh missing" case pass
+// locally (no gh in /usr/bin) and fail on CI runners (gh in /usr/bin) — the
+// test was asserting against the host, not the script. `sed` is the only real
+// binary the script needs besides the stubs; everything else is a bash builtin.
+const SED = execFileSync('sh', ['-c', 'command -v sed'], { encoding: 'utf8' }).trim();
+const BASH = execFileSync('sh', ['-c', 'command -v bash'], { encoding: 'utf8' }).trim();
 
 /** Run the guard with stubbed git/gh. Returns {code, stdout, stderr}. */
 function run({ branch = 'feat/x', remote = 'https://github.com/acme/app.git',
@@ -37,6 +45,7 @@ esac
 exit 0
 `;
     writeFileSync(join(dir, 'git'), git); chmodSync(join(dir, 'git'), 0o755);
+    symlinkSync(SED, join(dir, 'sed'));
 
     if (!noGh) {
       // $@ contains "repos/<slug>" for the fork probe and "repos/<slug>/pulls"
@@ -55,8 +64,8 @@ exit 0
     }
 
     try {
-      const stdout = execFileSync('bash', [SCRIPT], {
-        env: { PATH: `${dir}:/usr/bin:/bin` }, encoding: 'utf8', stdio: 'pipe',
+      const stdout = execFileSync(BASH, [SCRIPT], {
+        env: { PATH: dir }, encoding: 'utf8', stdio: 'pipe',
       });
       return { code: 0, stdout, stderr: '' };
     } catch (e) {
@@ -133,8 +142,8 @@ if [ -z "$pr" ]; then echo "  no PR for $branch — safe to push"; else echo "  
     writeFileSync(join(dir, 'git'), '#!/bin/sh\nexit 0\n');       // empty branch
     writeFileSync(join(dir, 'gh'), '#!/bin/sh\nexit 1\n');        // api failure
     chmodSync(join(dir, 'git'), 0o755); chmodSync(join(dir, 'gh'), 0o755);
-    const out = execFileSync('bash', ['-c', legacy], {
-      env: { PATH: `${dir}:/usr/bin:/bin` }, encoding: 'utf8', stdio: 'pipe',
+    const out = execFileSync(BASH, ['-c', legacy], {
+      env: { PATH: dir }, encoding: 'utf8', stdio: 'pipe',
     });
     assert.match(out, /safe to push/,
       'control must reproduce the false green; if it stops doing so, these tests prove nothing');
