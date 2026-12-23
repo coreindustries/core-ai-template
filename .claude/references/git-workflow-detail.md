@@ -61,8 +61,14 @@ PR numbered `null` in state `null` — a fabricated green light.
 
 ### Known gaps
 
-- A transient `gh api` failure is swallowed and reports "no PR — safe to push".
-  Closing this means separating an empty result from a failed call on exit status.
+The check fails closed: anything it cannot determine exits non-zero rather than
+reporting "safe to push". These are cases it reports nothing useful about.
+
 - An open PR whose branch is behind a squash-merged ancestor has the same
   silent-orphan shape. Detecting it means comparing merge-base against the default
   branch, with false positives on legitimately stale branches.
+- A PR opened in a fork against that same fork reads as "no PR": the check
+  redirects to `.parent` whenever the repo is a fork. A fork of a fork is not
+  followed to `.source` either.
+- The local branch name is what gets queried, so a branch configured to push to a
+  differently named upstream is checked under the wrong name.
