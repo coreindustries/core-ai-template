@@ -11,7 +11,7 @@
 #   make help      # Show all targets
 # =============================================================================
 
-.PHONY: help setup dev test start _start-inner test-hermetic doctor lint format typecheck security scan-secrets complexity deps-audit quality db-start db-stop db-new db-reset db-types db-test db-push db-diff check-migrations wt wt-list wt-remove prune-branches clean enable-rules enable-apple enable-macos enable-ios enable-ts pr-check lanes-init lanes-check lanes-test ratchet eval eval-trend
+.PHONY: help setup dev test start _start-inner test-hermetic doctor lint format typecheck security scan-secrets complexity deps-audit quality db-start db-stop db-new db-reset db-types db-test db-push db-diff check-migrations check-branch wt wt-list wt-remove prune-branches clean enable-rules enable-apple enable-macos enable-ios enable-ts pr-check lanes-init lanes-check lanes-test ratchet eval eval-trend
 
 # =============================================================================
 # Secret Injection (see .claude/rules/secrets-hygiene.md)
@@ -141,6 +141,10 @@ db-diff: ## Show schema drift between local migrations and a linked remote
 
 check-migrations: ## Verify migration conventions
 	@scripts/assert-migration-conventions.sh
+
+check-branch: ## Verify this branch's PR is still open before pushing (see .claude/rules/git-workflow.md)
+	@scripts/check-branch.sh
+
 
 # =============================================================================
 # Testing
