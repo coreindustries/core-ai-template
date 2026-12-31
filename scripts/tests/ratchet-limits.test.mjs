@@ -68,16 +68,16 @@ One web app and one database.
 Decision: build
 `;
 
-test('file-lines: the shipped cap is 1000', () => {
-  assert.equal(sizeCheck().maxLines, 1000);
+test('file-lines: the shipped cap is 750', () => {
+  assert.equal(sizeCheck().maxLines, 750);
 });
 
-test('file-lines: 1000 lines pass, 1001 fail, with or without a trailing newline', (t) => {
+test('file-lines: 750 lines pass, 751 fail, with or without a trailing newline', (t) => {
   for (const [content, status] of [
-    [lines(1000), 0],
-    [lines(1000).slice(0, -1), 0],
-    [lines(1001), 1],
-    [lines(1001).slice(0, -1), 1],
+    [lines(750), 0],
+    [lines(750).slice(0, -1), 0],
+    [lines(751), 1],
+    [lines(751).slice(0, -1), 1],
   ]) {
     const r = run(repo(t, sizeCheck(), { 'src/a.ts': content }));
     assert.equal(r.status, status, r.out);
@@ -85,7 +85,7 @@ test('file-lines: 1000 lines pass, 1001 fail, with or without a trailing newline
 });
 
 test('file-lines: applies outside "roots"; skips non-code and excluded files', (t) => {
-  assert.equal(run(repo(t, sizeCheck(), { 'apps/web/page.tsx': lines(1001) })).status, 1);
+  assert.equal(run(repo(t, sizeCheck(), { 'apps/web/page.tsx': lines(751) })).status, 1);
   const r = run(repo(t, sizeCheck(), { 'docs/long.md': lines(5000), 'vendor/lib.js': lines(5000) }));
   assert.equal(r.status, 0, r.out);
 });
@@ -98,9 +98,9 @@ test('file-lines: a recorded ceiling holds, and growth past it fails', (t) => {
 test('file-lines: --update lowers and removes ceilings, never raises or adds', (t) => {
   const dir = repo(t, sizeCheck({ 'src/a.py': 1500, 'src/b.py': 1500, 'src/gone.py': 1500, 'src/grew.py': 1100 }), {
     'src/a.py': lines(1200),
-    'src/b.py': lines(900),
+    'src/b.py': lines(700),
     'src/grew.py': lines(1101),
-    'src/new.py': lines(1001),
+    'src/new.py': lines(751),
   });
   assert.equal(run(dir, '--update').status, 1);
   const cfg = JSON.parse(readFileSync(join(dir, '.claude', 'ratchets.json'), 'utf8'));
@@ -113,8 +113,8 @@ test('file-lines: a stale ceiling (shrunk or deleted file) fails without --stric
 });
 
 test('file-lines: SQL and CR-only line endings are counted', (t) => {
-  assert.equal(run(repo(t, sizeCheck(), { 'db/seed.sql': lines(1001) })).status, 1);
-  assert.equal(run(repo(t, sizeCheck(), { 'src/a.js': 'x\r'.repeat(1001) })).status, 1);
+  assert.equal(run(repo(t, sizeCheck(), { 'db/seed.sql': lines(751) })).status, 1);
+  assert.equal(run(repo(t, sizeCheck(), { 'src/a.js': 'x\r'.repeat(751) })).status, 1);
 });
 
 test('ci.yml.example keeps every declared test runner wired after it replaces ci.yml', () => {

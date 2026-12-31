@@ -173,7 +173,7 @@ If the agent discovers a floating-range dependency or an unpinned base image dur
 | Control | Where | Fails on |
 |---|---|---|
 | `.github/dependabot.yml` `cooldown:` | Source (prevents PR creation) | New versions younger than 3 days |
-| `scripts/assert-dependency-age.sh` | CI + pre-push | Lockfile entries whose registry publish time is < 3 days old |
+| `scripts/assert-dependency-age.sh` | CI (`make deps-audit` locally) | Lockfile entries whose registry publish time is < 3 days old |
 | `make deps-audit` | Local + CI | Unpinned manifests, missing lockfile integrity, unreviewed new deps |
 | Pre-commit: gitleaks + assert-no-plaintext-env + optional dep-age | Pre-commit hook | Local fast feedback |
 | `scripts/check-workflow-security.mjs` | CI lint + `make quality` | Workflow without `permissions:`, checkout without `persist-credentials: false`, `pull_request_target` that checks out code, unguarded `workflow_run` |

@@ -36,6 +36,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          fetch-depth: 0  # the complexity gate compares against the base commit
           persist-credentials: false
 
       # Unconditional: fails when always-loaded agent context (CLAUDE.md plus
@@ -93,6 +94,19 @@ jobs:
         # file path and fails with MODULE_NOT_FOUND.
         run: node --test 'scripts/eval/tests/*.test.mjs'
 
+      # Unconditional: the complexity gate needs uvx even before pyproject.toml.
+      - name: Set up uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.12.15"
+          enable-cache: true
+          cache-dependency-glob: "uv.lock"
+
+      - name: Complexity gate (ruff, fallow)
+        run: make complexity-check BASE="$BASE"
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+
       - name: Check project initialized
         id: init
         run: |
@@ -102,14 +116,6 @@ jobs:
             echo "::notice::No pyproject.toml found — template not yet initialized. Skipping CI steps."
             echo "ready=false" >> "$GITHUB_OUTPUT"
           fi
-
-      - name: Set up uv
-        if: steps.init.outputs.ready == 'true'
-        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
-        with:
-          version: "0.12.15"
-          enable-cache: true
-          cache-dependency-glob: "uv.lock"
 
       - name: Set up Python
         if: steps.init.outputs.ready == 'true'

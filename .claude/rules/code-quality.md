@@ -14,9 +14,9 @@
   complexity with a concrete unmet need. Preserve correctness, security and
   required compatibility; deletion counts are not a success criterion.
 - **Measure complexity, then simplify.** On JS/TS projects run `make complexity`
-  (fallow) after implementing. A flagged function is a prompt to find a simpler
-  shape or reuse an existing owner, not a gate or a mandate to refactor unrelated
-  code. Report what remains flagged and why.
+  (fallow) after implementing; a flagged function is a prompt to simplify or
+  reuse. CI fails newly introduced complexity (`make complexity-check`), not
+  inherited findings, so do not refactor unrelated code.
 - **Keep documentation concise.** Update the existing authoritative document.
   State the decision, rationale, usage and necessary caveats; retain evidence
   needed to verify consequential claims. Link to shared guidance instead of
@@ -54,7 +54,7 @@ retirement requirements in `delivery-contract.md` before adding another mechanis
 - **One responsibility per module, one owner per piece of state.** Name the module
   that owns a behavior before you change it. If two modules write the same state or
   launch the same process, consolidate them instead of keeping them in sync.
-- **Source files are capped at 1,000 lines** (CI: `file-length` in
+- **Source files are capped at 750 lines** (CI: `file-length` in
   `.claude/ratchets.json`). Extract by responsibility before reaching it. A file
   already over is held at a recorded ceiling that only goes down.
 - **Thin entry points.** CLI, API route and job code parse input and delegate;

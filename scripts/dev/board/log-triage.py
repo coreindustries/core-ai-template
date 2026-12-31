@@ -583,7 +583,7 @@ def find_rollup(release: str):
     return None
 
 
-def cmd_file(a) -> int:
+def cmd_file(a) -> int:  # noqa: C901, PLR0912 (baseline; remove when split)
     rows = [r for r in analyse(a.release) if r["verdict"] != "BASELINED"]
     markers = open_markers()
     tracked, suspects, rollup = {}, [], []

@@ -38,6 +38,7 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          fetch-depth: 0  # the complexity gate compares against the base commit
           persist-credentials: false
 
       # Line cap, project-brief-before-code and the other ratchets
@@ -52,6 +53,19 @@ jobs:
         run: |
           node --test 'scripts/tests/*.test.mjs'
           node --test 'scripts/eval/tests/*.test.mjs'
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.12.15"
+          enable-cache: true
+          cache-dependency-glob: "uv.lock"
+
+      # ruff (Python) and fallow (JS/TS), versions pinned in the Makefile.
+      - name: Complexity gate
+        run: make complexity-check BASE="$BASE"
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
 
       - name: Setup {language}
         # Python example:

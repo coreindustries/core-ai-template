@@ -32,9 +32,9 @@ if ! git rev-parse "$BASE_REF" >/dev/null 2>&1; then
 fi
 
 CHANGED=$(git diff --name-only "$BASE_REF"...HEAD -- \
-  'package-lock.json' 'pnpm-lock.yaml' 'yarn.lock' \
-  'uv.lock' 'poetry.lock' 'requirements.txt' 'requirements*.txt' \
-  'Cargo.lock' 'go.mod' 'go.sum' \
+  ':(glob)**/package-lock.json' ':(glob)**/pnpm-lock.yaml' ':(glob)**/yarn.lock' \
+  ':(glob)**/uv.lock' ':(glob)**/poetry.lock' ':(glob)**/requirements*.txt' \
+  ':(glob)**/Cargo.lock' ':(glob)**/go.mod' ':(glob)**/go.sum' \
   '.github/workflows/*.yml' '.github/workflows/*.yaml' 2>/dev/null || true)
 
 if [[ -z "$CHANGED" ]]; then
@@ -60,9 +60,14 @@ _check_age() {
   fi
 }
 
+_changed_named() {
+  # Changed files with basename $1, at any depth.
+  grep -E "(^|/)${1//./\\.}\$" <<< "$CHANGED" || true
+}
+
 _added_npm() {
-  # Diff package-lock.json and extract newly-added (pkg, version) pairs.
-  git diff "$BASE_REF"...HEAD -- package-lock.json pnpm-lock.yaml yarn.lock 2>/dev/null \
+  # $1=a package-lock.json. Extract its newly-added versions.
+  git diff "$BASE_REF"...HEAD -- "$1" 2>/dev/null \
     | grep -E '^\+.*"version":' \
     | grep -oE '"version":\s*"[^"]+"' \
     | awk -F'"' '{print $4}' \
@@ -70,6 +75,7 @@ _added_npm() {
 }
 
 _check_npm() {
+  local lock=$1
   # For each newly added entry, extract package name from the path and query the registry.
   while IFS= read -r entry; do
     [[ -z "$entry" ]] && continue
@@ -78,33 +84,23 @@ _check_npm() {
       .packages // {} | to_entries[]
       | select(.value.version == $v)
       | .key
-      | sub("^node_modules/"; "")
-      | select(length > 0)' package-lock.json 2>/dev/null | head -1)
+      | sub("^(.*/)?node_modules/"; "")
+      | select(length > 0)' "$lock" 2>/dev/null | head -1)
     [[ -z "$pkg" ]] && continue
     local published
     published=$(curl -fsSL "https://registry.npmjs.org/${pkg}" 2>/dev/null \
       | jq -r --arg v "$entry" '.time[$v] // empty')
     [[ -n "$published" ]] && _check_age "npm" "$pkg" "$entry" "$published"
-  done < <(_added_npm)
+  done < <(_added_npm "$lock")
 }
 
 _check_pypi() {
-  # Parse newly added (name, version) from uv.lock / poetry.lock / requirements*.txt
-  local pairs=""
-  if [[ -f uv.lock ]] && git diff "$BASE_REF"...HEAD -- uv.lock 2>/dev/null | grep -q '^+'; then
-    pairs+=$(git diff "$BASE_REF"...HEAD -- uv.lock | awk '
-      /^\+name = / { name=$3; gsub(/"/,"",name) }
-      /^\+version = / { ver=$3; gsub(/"/,"",ver); if (name && ver) print name, ver; name=""; ver="" }
-    ')
-    pairs+=$'\n'
-  fi
-  if [[ -f poetry.lock ]]; then
-    pairs+=$(git diff "$BASE_REF"...HEAD -- poetry.lock | awk '
-      /^\+name = / { name=$3; gsub(/"/,"",name) }
-      /^\+version = / { ver=$3; gsub(/"/,"",ver); if (name && ver) print name, ver; name=""; ver="" }
-    ')
-    pairs+=$'\n'
-  fi
+  # $1=a uv.lock or poetry.lock. Parse its newly added (name, version) pairs.
+  local pairs
+  pairs=$(git diff "$BASE_REF"...HEAD -- "$1" 2>/dev/null | awk '
+    /^\+name = / { name=$3; gsub(/"/,"",name) }
+    /^\+version = / { ver=$3; gsub(/"/,"",ver); if (name && ver) print name, ver; name=""; ver="" }
+  ')
   while read -r name ver; do
     [[ -z "$name" || -z "$ver" ]] && continue
     local published
@@ -115,9 +111,9 @@ _check_pypi() {
 }
 
 _check_cargo() {
-  [[ -f Cargo.lock ]] || return 0
+  # $1=a Cargo.lock
   local pairs
-  pairs=$(git diff "$BASE_REF"...HEAD -- Cargo.lock 2>/dev/null | awk '
+  pairs=$(git diff "$BASE_REF"...HEAD -- "$1" 2>/dev/null | awk '
     /^\+name = / { name=$3; gsub(/"/,"",name) }
     /^\+version = / { ver=$3; gsub(/"/,"",ver); if (name && ver) print name, ver; name=""; ver="" }
   ')
@@ -131,9 +127,9 @@ _check_cargo() {
 }
 
 _check_gomod() {
-  [[ -f go.sum ]] || return 0
+  # $1=a go.sum
   local entries
-  entries=$(git diff "$BASE_REF"...HEAD -- go.sum 2>/dev/null | grep -E '^\+[^+]' \
+  entries=$(git diff "$BASE_REF"...HEAD -- "$1" 2>/dev/null | grep -E '^\+[^+]' \
     | awk '{print $1, $2}' | sort -u)
   while read -r sign line; do
     local mod="${line% *}" ver="${line#* }"
@@ -203,10 +199,21 @@ _check_github_actions() {
 
 # -- run checks ---------------------------------------------------------------
 
-[[ -f package-lock.json ]] && _check_npm
-[[ -f uv.lock || -f poetry.lock ]] && _check_pypi
-[[ -f Cargo.lock ]] && _check_cargo
-[[ -f go.sum ]] && _check_gomod
+# A deleted lockfile still shows in the diff; it has nothing to check.
+_check_each() {
+  # $1=lockfile basename  $2=checker
+  local file
+  while IFS= read -r file; do
+    [[ -f "$file" ]] && "$2" "$file"
+  done < <(_changed_named "$1")
+  return 0
+}
+
+_check_each package-lock.json _check_npm
+_check_each uv.lock _check_pypi
+_check_each poetry.lock _check_pypi
+_check_each Cargo.lock _check_cargo
+_check_each go.sum _check_gomod
 _check_github_actions
 
 if [[ ${#OFFENDERS[@]} -gt 0 ]]; then

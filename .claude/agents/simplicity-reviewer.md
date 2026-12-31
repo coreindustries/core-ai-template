@@ -58,7 +58,7 @@ Read in parallel:
 Use these as investigation prompts, not automatic findings or split requirements.
 A finding needs a concrete maintenance or correctness cost in the affected scope.
 
-- [ ] Files > 300 lines (consider splitting; CI caps them at 1,000)
+- [ ] Files > 300 lines (consider splitting; CI caps them at 750)
 - [ ] Functions > 30 lines (consider extracting)
 - [ ] Classes > 10 public methods (consider splitting)
 - [ ] Nesting > 3 levels deep (consider early returns or extraction)
