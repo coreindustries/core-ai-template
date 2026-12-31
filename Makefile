@@ -200,14 +200,14 @@ scan-secrets: ## Scan for secrets and PII (gitleaks)
 # The only version pins for the complexity tools; CI runs these targets.
 FALLOW := npx --yes --ignore-scripts fallow@3.59.1
 RUFF := uvx ruff@0.17.8
-BASE ?= origin/main
+COMPLEXITY_BASE ?= origin/main
 
 complexity: ## Report code complexity across the whole repo (fallow, JS/TS; report-only)
 	@$(FALLOW) health; rc=$$?; [ $$rc -le 1 ] || exit $$rc  # fallow exits 1 when it reports findings; >1 is a real error
 
-complexity-check: ## Complexity gate: ruff (all Python) + fallow (JS/TS introduced since BASE)
+complexity-check: ## Complexity gate: ruff (all Python) + fallow (JS/TS introduced since COMPLEXITY_BASE)
 	$(RUFF) check --select C901,PLR0911,PLR0912,PLR0913,PLR0915 .
-	$(FALLOW) audit --base $(BASE) --only health --max-crap 100000
+	$(FALLOW) audit --base $(COMPLEXITY_BASE) --only health --max-crap 100000
 
 deps-audit: ## Enforce dependency pinning + 3-day cooldown (see dependency-security.md)
 	@echo "Checking dependency age (≥ 3-day cooldown)..."

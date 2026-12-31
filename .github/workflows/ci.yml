@@ -103,9 +103,9 @@ jobs:
           cache-dependency-glob: "uv.lock"
 
       - name: Complexity gate (ruff, fallow)
-        run: make complexity-check BASE="$BASE"
+        run: make complexity-check COMPLEXITY_BASE="$COMPLEXITY_BASE"
         env:
-          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          COMPLEXITY_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
 
       - name: Check project initialized
         id: init
