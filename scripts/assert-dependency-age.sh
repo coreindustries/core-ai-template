@@ -45,6 +45,7 @@ if [[ -z "$CHANGED" ]]; then
 fi
 
 OFFENDERS=()
+SKIPPED=0
 
 # -- helpers ------------------------------------------------------------------
 
@@ -85,12 +86,17 @@ _check_lock() {
   # files catches a version-only bump.
   local base old new name ver url skip
   base=$(git merge-base "$BASE_REF" HEAD)
-  old=$( (git show "$base:$1" 2>/dev/null || true) | node "$LOCK_ENTRIES" "${1##*/}" | sort -u) || exit 2
-  new=$(node "$LOCK_ENTRIES" "${1##*/}" < "$1" | sort -u) || exit 2
+  old=$( (git show "$base:$1" 2>/dev/null || true) | node "$LOCK_ENTRIES" "${1##*/}" | sort -u) \
+    && new=$(node "$LOCK_ENTRIES" "${1##*/}" < "$1" | sort -u) || {
+    echo "${RED}ERROR:${RESET} cannot read $1 (now or at the merge base); nothing in it was checked."
+    echo "Next step: regenerate it with its package manager; see the parser error above (TOML needs python3 >= 3.11)."
+    exit 2
+  }
   while IFS=$'\t' read -r name ver url skip; do
     [[ -z "$name" ]] && continue
     if [[ -n "$skip" ]]; then
       echo "${YELLOW}SKIP:${RESET} $2: $name@$ver in $1 — $skip; no cooldown check"
+      SKIPPED=$((SKIPPED + 1))
     else
       _verify "$2" "$name" "$ver" "$url" "$3"
     fi
@@ -178,13 +184,13 @@ if [[ ${#OFFENDERS[@]} -gt 0 ]]; then
   echo ""
   echo "Next step:"
   echo "  - Too new: wait until ${MIN_AGE_HOURS}h after publish and re-run the job, or pin the"
-  echo "    previous version. A security-advisory fix may set MIN_AGE_HOURS in the"
-  echo "    cooldown step's env in the workflow, in that PR, citing the advisory ID."
+  echo "    previous version. An urgent security fix has no in-repo bypass: ask a"
+  echo "    repository admin to merge over the red check, with the advisory ID in the PR."
   echo "  - Could not verify: re-run if the registry was unreachable; otherwise pin a"
   echo "    version the public registry has. For a private Go module, set GOPRIVATE in"
   echo "    that step's env."
   exit 1
 fi
 
-echo "${GREEN}OK:${RESET} all added/changed deps are ≥ ${MIN_AGE_HOURS}h old."
+echo "${GREEN}OK:${RESET} all checked deps are ≥ ${MIN_AGE_HOURS}h old; $SKIPPED entries skipped (see SKIP lines)."
 exit 0

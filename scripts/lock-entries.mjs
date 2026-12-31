@@ -2,11 +2,16 @@
 // and prints one tab-separated line per package:
 //   name  version  registry-lookup-URL|-  skip-reason (public packages: empty)
 // Usage: node scripts/lock-entries.mjs <lockfile basename>
+// Exits non-zero on anything it cannot read: a line it dropped would pass unchecked.
+import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 
-const NPM = /^https:\/\/registry\.(npmjs\.org|yarnpkg\.com)\//;
+const NPM_HOSTS = ['registry.npmjs.org', 'registry.yarnpkg.com'];
 const CRATES = ['registry+https://github.com/rust-lang/crates.io-index', 'sparse+https://index.crates.io/'];
-const PYPI = /^https:\/\/pypi\.org\/simple\/?$/;
+// URL lowercases the host and drops a default port.
+const url = (s) => (URL.canParse(s) ? new URL(s) : null);
+const isNpm = (s) => /^https?:$/.test(url(s)?.protocol) && NPM_HOSTS.includes(url(s).hostname);
+const isPypi = (s) => url(s)?.hostname === 'pypi.org' && /^\/simple\/?$/.test(url(s).pathname);
 
 const file = process.argv[2];
 const text = readFileSync(0, 'utf8');
@@ -21,32 +26,25 @@ function npm() {
     const name = entry.name ?? key.replace(/^(.*\/)?node_modules\//, '');
     let skip = '';
     if (!/(^|\/)node_modules\//.test(key)) skip = 'workspace package';
-    else if (entry.resolved && !NPM.test(entry.resolved)) skip = 'not resolved from the public npm registry';
+    else if (entry.resolved && !isNpm(entry.resolved)) skip = 'not resolved from the public npm registry';
     return [row(name, entry.version, `https://registry.npmjs.org/${name}`, skip)];
   });
 }
 
-// uv.lock, poetry.lock, Cargo.lock: [[package]] tables and their sub-tables.
+// uv.lock, poetry.lock, Cargo.lock. Python's tomllib (3.11+) is the parser; -I
+// keeps a tomllib.py in the checkout from being imported.
 function tomlPackages() {
-  const packages = [];
-  let pkg = null;
-  let table = '';
-  for (const line of text.split('\n')) {
-    const header = line.match(/^\[\[?([\w."'-]+)\]\]?\s*(#.*)?$/);
-    if (header) {
-      table = header[1];
-      if (line.startsWith('[[package]]')) packages.push(pkg = {});
-      else if (!table.startsWith('package.')) pkg = null;
-      continue;
+  const toJson = 'import json,sys,tomllib; json.dump(tomllib.loads(sys.stdin.read()), sys.stdout, default=str)';
+  const out = execFileSync('python3', ['-I', '-c', toJson], { input: text, encoding: 'utf8', maxBuffer: 2 ** 28 });
+  return (JSON.parse(out).package ?? []).map((p) => {
+    // uv records no version for a local project whose version is dynamic.
+    const local = p.source?.editable ?? p.source?.virtual ?? p.source?.directory;
+    const version = p.version ?? (local === undefined ? undefined : 'dynamic');
+    if (typeof p.name !== 'string' || typeof version !== 'string') {
+      throw new Error(`[[package]] without a name and version: ${JSON.stringify(p).slice(0, 200)}`);
     }
-    const pair = pkg && line.match(/^(name|version|source|type|url) = (.*)$/);
-    if (!pair) continue;
-    const [, key, value] = pair;
-    const plain = value.replace(/^"|"$/g, '');
-    if (table === 'package') pkg[key] = plain;
-    else if (table === 'package.source') pkg[`source.${key}`] = plain;
-  }
-  return packages.filter((p) => p.name && p.version);
+    return { ...p, version };
+  });
 }
 
 function skipReason(p) {
@@ -55,21 +53,19 @@ function skipReason(p) {
     return CRATES.includes(p.source) ? '' : 'not from crates.io';
   }
   if (p.version.includes('+')) return 'local version, not on PyPI';
-  // uv: source = { registry = "..." } or { git | url | path | editable | ... }
-  if (p.source && !PYPI.test(p.source.match(/^\{ registry = "([^"]*)"/)?.[1] ?? '')) {
-    return 'not from PyPI (uv source)';
-  }
-  // poetry: a [package.source] table only for packages that are not from PyPI
-  if (p['source.type'] && !PYPI.test(p['source.url'] ?? '')) return 'not from PyPI (poetry source)';
-  return '';
+  // uv: source = { registry | git | url | path | editable | ... }. poetry: a
+  // [package.source] table (type, url) only for packages that are not from PyPI.
+  if (!p.source) return '';
+  const index = p.source.type ? p.source.url : p.source.registry;
+  return isPypi(index ?? '') ? '' : 'not from PyPI';
 }
 
 function toml() {
   return tomlPackages().map((p) => {
-    const url = file === 'Cargo.lock'
+    const lookup = file === 'Cargo.lock'
       ? `https://crates.io/api/v1/crates/${p.name}/${p.version}`
       : `https://pypi.org/pypi/${p.name}/${p.version}/json`;
-    return row(p.name, p.version, url, skipReason(p));
+    return row(p.name, p.version, lookup, skipReason(p));
   });
 }
 

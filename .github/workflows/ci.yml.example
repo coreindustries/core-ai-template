@@ -202,13 +202,8 @@ jobs:
         env:
           BASE_REF: origin/${{ github.event.pull_request.base.ref }}
         run: bash scripts/assert-dependency-age.sh
-        # Waiver: apply the `security-hotfix-waiver` label to bypass this
-        # check for a published CVE/GHSA fix. See dependency-security.md Rule 2.
-      - name: Waiver check
-        if: contains(github.event.pull_request.labels.*.name, 'security-hotfix-waiver')
-        run: |
-          echo "::notice::3-day cooldown waived via security-hotfix-waiver label."
-          echo "Verify the PR description cites a GHSA/CVE ID and justification."
+        # No in-repo bypass: an urgent CVE/GHSA fix is merged by a repository
+        # admin over the red check. See dependency-security.md Rule 2.
 
   # ============================================================================
   # Quality Gate 3d: Database Migration Conventions

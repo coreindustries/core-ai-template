@@ -96,7 +96,7 @@ A dependency bump inside the 3-day window is permitted only when:
    - The advisory ID
    - The CVSS score
    - Why the 3-day wait is worse than the advisory exposure
-3. The PR is labelled `security-hotfix-waiver` (auditable, no more than N per month per repo) and sets `MIN_AGE_HOURS` in the cooldown step's env; the label alone does not pass the check.
+3. A repository admin merges over the red check. Nothing in the repo turns the check off; the `security-hotfix-waiver` label only marks the PR for audit (no more than N per month per repo).
 
 Do not waive the cooldown for "urgent feature" bumps. A feature can wait.
 

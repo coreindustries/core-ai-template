@@ -177,3 +177,50 @@ test('cooldown attributes an npm version bump to the package that changed', (t) 
   assert.match(r.stdout, /zzz@2\.0\.0/);
   assert.doesNotMatch(r.stdout, /aaa@/);
 });
+
+for (const [label, lock] of [
+  ['CRLF line endings', tomlLock('2.0.0').replaceAll('\n', '\r\n')],
+  ['no spaces around =', `[[package]]\nname="left-pad"\nversion="2.0.0"\n`],
+  ['quoted keys', `[[package]]\n"name" = "left-pad"\n"version" = "2.0.0"\n`],
+]) {
+  test(`cooldown reads a lockfile with ${label}`, (t) => {
+    const r = run(t, 'uv.lock', lock);
+    assert.equal(r.status, 1, r.stdout + r.stderr);
+    assert.match(r.stdout, /left-pad@2\.0\.0/);
+  });
+}
+
+for (const [label, lock] of [
+  ['garbage', `${tomlLock('2.0.0')}not toml {{{\n`],
+  ['a package without a version', '[[package]]\nname = "left-pad"\n'],
+  ['a package without a name', '[[package]]\nversion = "2.0.0"\n'],
+]) {
+  test(`cooldown fails closed on ${label}`, (t) => {
+    const r = run(t, 'uv.lock', lock);
+    assert.notEqual(r.status, 0, r.stdout + r.stderr);
+    assert.match(r.stdout, /cannot read uv\.lock/);
+  });
+}
+
+test('cooldown skips the uv project itself when its version is dynamic', (t) => {
+  const r = run(t, 'uv.lock', '[[package]]\nname = "app"\nsource = { editable = "." }\n', { curlFails: true });
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.match(r.stdout, /SKIP.*app@/);
+});
+
+test('cooldown counts skipped entries in its OK line', (t) => {
+  const r = run(t, 'uv.lock', toml('2.0.0', 'source = { git = "https://github.com/o/dep" }\n', 'dep'), { curlFails: true });
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.match(r.stdout, /OK:.*1 entries skipped/);
+});
+
+test('cooldown checks other spellings of the public npm registry host', (t) => {
+  const r = run(t, 'package-lock.json', dep('http://Registry.NPMJS.org:80/dep/-/dep-2.0.0.tgz'), { curlFails: true });
+  assert.equal(r.status, 1, r.stdout + r.stderr);
+});
+
+test('cooldown offers no in-repo bypass', (t) => {
+  const r = run(t, 'uv.lock', tomlLock('2.0.0'));
+  assert.match(r.stdout, /repository admin/);
+  assert.doesNotMatch(r.stdout, /set MIN_AGE_HOURS/);
+});
