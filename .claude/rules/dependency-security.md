@@ -84,7 +84,7 @@ Enforcement layers (defense in depth):
 |---|---|---|
 | Dependabot | `cooldown.default-days: 3` in `.github/dependabot.yml` — PRs aren't opened until a version is ≥ 3 days old | N/A (prevents at source) |
 | Renovate (if used) | `minimumReleaseAge: "3 days"` | N/A (prevents at source) |
-| CI gate | `scripts/assert-dependency-age.sh` queries registry APIs for every added/changed lockfile entry | PR merging a dep younger than 3 days (the length lives in the script's `MIN_AGE_HOURS` default) |
+| CI gate | `scripts/assert-dependency-age.sh` queries public registry APIs for added/changed lockfile entries; logs `SKIP` for other sources | PR merging a dep younger than 3 days (the length lives in the script's `MIN_AGE_HOURS` default) |
 | Manual review | Reviewer checks `npm view <pkg>@<ver> time` or equivalent for any suspicious bump | Human backstop |
 
 ### Waiver process
@@ -96,7 +96,7 @@ A dependency bump inside the 3-day window is permitted only when:
    - The advisory ID
    - The CVSS score
    - Why the 3-day wait is worse than the advisory exposure
-3. CI is overridden with the label `security-hotfix-waiver` — the label is auditable and rate-limited (no more than N per month per repo).
+3. The PR is labelled `security-hotfix-waiver` (auditable, no more than N per month per repo) and sets `MIN_AGE_HOURS` in the cooldown step's env; the label alone does not pass the check.
 
 Do not waive the cooldown for "urgent feature" bumps. A feature can wait.
 

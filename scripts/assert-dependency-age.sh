@@ -5,9 +5,9 @@
 # Fails if any dependency added or upgraded in the current branch was
 # published to its registry less than MIN_AGE_HOURS ago (default: 72 = 3 days).
 #
-# Supports: npm (package-lock.json, pnpm-lock.yaml), pip/uv (uv.lock,
-# poetry.lock, requirements.txt), cargo (Cargo.lock), gomod (go.mod),
-# github-actions (.github/workflows/*.yml `uses:` refs).
+# Checks: package-lock.json, uv.lock, poetry.lock, Cargo.lock, go.sum and
+# workflow `uses:` refs. Packages not from the public registry are logged as SKIP.
+# Not parsed: pnpm-lock.yaml, yarn.lock, requirements*.txt.
 #
 # Enforces .claude/rules/dependency-security.md Rule 2.
 # -----------------------------------------------------------------------------
@@ -25,6 +25,8 @@ RESET=$'\033[0m'
 
 command -v jq >/dev/null 2>&1 || { echo "${RED}ERROR:${RESET} jq is required"; exit 2; }
 command -v curl >/dev/null 2>&1 || { echo "${RED}ERROR:${RESET} curl is required"; exit 2; }
+command -v node >/dev/null 2>&1 || { echo "${RED}ERROR:${RESET} node is required"; exit 2; }
+LOCK_ENTRIES="$(cd "$(dirname "$0")" && pwd)/lock-entries.mjs"
 
 if ! git rev-parse "$BASE_REF" >/dev/null 2>&1; then
   echo "${YELLOW}WARN:${RESET} base ref $BASE_REF not found. Skipping age check."
@@ -72,95 +74,27 @@ _verify() {
   _check_age "$1" "$2" "$3" "$published"
 }
 
-_toml_pairs() {
-  # Reads a uv.lock, poetry.lock or Cargo.lock on stdin; prints "name version"
-  # per package. $1=cargo skips entries with no source (workspace crates); local
-  # uv packages (the project itself) are on no registry and are skipped too.
-  awk -v kind="${1:-}" '
-    function emit() {
-      if (name != "" && ver != "" && !local_pkg && (kind != "cargo" || sourced)) print name, ver
-      name = ""; ver = ""; local_pkg = 0; sourced = 0
-    }
-    /^\[\[package\]\]/ { emit() }
-    /^name = / { name = $3; gsub(/"/, "", name) }
-    /^version = / { ver = $3; gsub(/"/, "", ver) }
-    /^source = / { sourced = 1; if ($0 ~ /[{] *(editable|virtual|path|directory) *=/) local_pkg = 1 }
-    END { emit() }
-  '
-}
-
-_added_pairs() {
-  # "name version" pairs in $1 now that were not there at the merge base. Compares
-  # whole files, so a version-only bump (unchanged name line) is caught.
-  local base
-  base=$(git merge-base "$BASE_REF" HEAD)
-  comm -13 \
-    <( (git show "$base:$1" 2>/dev/null || true) | _toml_pairs "${2:-}" | sort -u) \
-    <(_toml_pairs "${2:-}" < "$1" | sort -u)
-}
-
 _changed_named() {
   # Changed files with basename $1, at any depth.
   grep -E "(^|/)${1//./\\.}\$" <<< "$CHANGED" || true
 }
 
-_added_npm() {
-  # $1=a package-lock.json. Extract its newly-added versions.
-  git diff "$BASE_REF"...HEAD -- "$1" 2>/dev/null \
-    | grep -E '^\+.*"version":' \
-    | grep -oE '"version":\s*"[^"]+"' \
-    | awk -F'"' '{print $4}' \
-    | sort -u
-}
-
-_check_npm() {
-  local lock=$1
-  # For each newly added entry, extract package name from the path and query the registry.
-  while IFS= read -r entry; do
-    [[ -z "$entry" ]] && continue
-    local pkg
-    pkg=$(jq -r --arg v "$entry" '
-      .packages // {} | to_entries[]
-      | select(.value.version == $v)
-      | .key
-      | sub("^(.*/)?node_modules/"; "")
-      | select(length > 0)' "$lock" 2>/dev/null | head -1)
-    [[ -z "$pkg" ]] && continue
-    _verify npm "$pkg" "$entry" "https://registry.npmjs.org/${pkg}" '.time[$v] // empty'
-  done < <(_added_npm "$lock")
-}
-
-_check_pypi() {
-  # $1=a uv.lock or poetry.lock
-  local name ver
-  while read -r name ver; do
-    [[ -z "$name" || -z "$ver" ]] && continue
-    _verify pypi "$name" "$ver" "https://pypi.org/pypi/${name}/${ver}/json" \
-      '.urls[0].upload_time_iso_8601 // empty'
-  done < <(_added_pairs "$1")
-}
-
-_check_cargo() {
-  # $1=a Cargo.lock
-  local name ver
-  while read -r name ver; do
-    [[ -z "$name" || -z "$ver" ]] && continue
-    _verify crates "$name" "$ver" "https://crates.io/api/v1/crates/${name}/${ver}" \
-      '.version.created_at // empty'
-  done < <(_added_pairs "$1" cargo)
-}
-
-_check_gomod() {
-  # $1=a go.sum
-  local entries
-  entries=$(git diff "$BASE_REF"...HEAD -- "$1" 2>/dev/null | grep -E '^\+[^+]' \
-    | awk '{sub(/\/go\.mod$/, "", $2); print $1, $2}' | sort -u)
-  local mod ver
-  while read -r mod ver; do
-    mod="${mod#+}"
-    [[ -z "$mod" || -z "$ver" ]] && continue
-    _verify gomod "$mod" "$ver" "https://proxy.golang.org/${mod}/@v/${ver}.info" '.Time // empty'
-  done <<< "$entries"
+_check_lock() {
+  # $1=lockfile  $2=ecosystem  $3=jq filter for the publish time. Checks the
+  # (name, version) pairs that were not there at the merge base; comparing whole
+  # files catches a version-only bump.
+  local base old new name ver url skip
+  base=$(git merge-base "$BASE_REF" HEAD)
+  old=$( (git show "$base:$1" 2>/dev/null || true) | node "$LOCK_ENTRIES" "${1##*/}" | sort -u) || exit 2
+  new=$(node "$LOCK_ENTRIES" "${1##*/}" < "$1" | sort -u) || exit 2
+  while IFS=$'\t' read -r name ver url skip; do
+    [[ -z "$name" ]] && continue
+    if [[ -n "$skip" ]]; then
+      echo "${YELLOW}SKIP:${RESET} $2: $name@$ver in $1 — $skip; no cooldown check"
+    else
+      _verify "$2" "$name" "$ver" "$url" "$3"
+    fi
+  done < <(comm -13 <(echo "$old") <(echo "$new"))
 }
 
 _check_github_actions() {
@@ -220,19 +154,18 @@ _check_github_actions() {
 
 # A deleted lockfile still shows in the diff; it has nothing to check.
 _check_each() {
-  # $1=lockfile basename  $2=checker
+  # $1=lockfile basename  $2=ecosystem  $3=jq filter
   local file
   while IFS= read -r file; do
-    [[ -f "$file" ]] && "$2" "$file"
+    if [[ -f "$file" ]]; then _check_lock "$file" "$2" "$3"; fi
   done < <(_changed_named "$1")
-  return 0
 }
 
-_check_each package-lock.json _check_npm
-_check_each uv.lock _check_pypi
-_check_each poetry.lock _check_pypi
-_check_each Cargo.lock _check_cargo
-_check_each go.sum _check_gomod
+_check_each package-lock.json npm '.time[$v] // empty'
+_check_each uv.lock pypi '.urls[0].upload_time_iso_8601 // empty'
+_check_each poetry.lock pypi '.urls[0].upload_time_iso_8601 // empty'
+_check_each Cargo.lock crates '.version.created_at // empty'
+_check_each go.sum gomod '.Time // empty'
 _check_github_actions
 
 if [[ ${#OFFENDERS[@]} -gt 0 ]]; then
@@ -243,11 +176,13 @@ if [[ ${#OFFENDERS[@]} -gt 0 ]]; then
   echo ""
   echo "See .claude/rules/dependency-security.md Rule 2."
   echo ""
-  echo "Options:"
-  echo "  1. Wait ${MIN_AGE_HOURS}h from each package's publish time, rebase, try again."
-  echo "  2. Downgrade to the previous stable version."
-  echo "  3. If this is a published security advisory fix, request a waiver and"
-  echo "     apply the 'security-hotfix-waiver' label on the PR."
+  echo "Next step:"
+  echo "  - Too new: wait until ${MIN_AGE_HOURS}h after publish and re-run the job, or pin the"
+  echo "    previous version. A security-advisory fix may set MIN_AGE_HOURS in the"
+  echo "    cooldown step's env in the workflow, in that PR, citing the advisory ID."
+  echo "  - Could not verify: re-run if the registry was unreachable; otherwise pin a"
+  echo "    version the public registry has. For a private Go module, set GOPRIVATE in"
+  echo "    that step's env."
   exit 1
 fi
 

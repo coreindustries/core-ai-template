@@ -205,14 +205,17 @@ COMPLEXITY_BASE ?= origin/main
 complexity: ## Report code complexity across the whole repo (fallow, JS/TS; report-only)
 	@$(FALLOW) health; rc=$$?; [ $$rc -le 1 ] || exit $$rc  # fallow exits 1 when it reports findings; >1 is a real error
 
-# No usable base (first push of main: all-zero SHA; no origin/main) means there is
-# nothing to diff against: gate the last commit instead, and say so.
+# No base at all (empty or all-zero SHA on a first push; no origin/main locally):
+# gate the last commit and say so. Any other missing base is a checkout error.
 complexity-check: ## Complexity gate: ruff (all Python) + fallow (JS/TS new or worsened since COMPLEXITY_BASE)
 	$(RUFF) check --select C901,PLR0911,PLR0912,PLR0913,PLR0915 .
 	@base='$(COMPLEXITY_BASE)'; \
-	if ! git rev-parse -q --verify "$$base^{commit}" >/dev/null; then \
-	  echo "WARN: complexity base '$$base' not found; comparing against HEAD~1" >&2; base=HEAD~1; \
+	if [ -z "$$(printf %s "$$base" | tr -d 0)" ] || \
+	   { [ "$$base" = origin/main ] && ! git rev-parse -q --verify "$$base^{commit}" >/dev/null; }; then \
+	  echo "WARN: no complexity base ('$$base'); comparing against HEAD~1" >&2; base=HEAD~1; \
 	  git rev-parse -q --verify "$$base^{commit}" >/dev/null || { echo "WARN: no parent commit; fallow gate skipped (nothing to compare)" >&2; exit 0; }; \
+	elif ! git rev-parse -q --verify "$$base^{commit}" >/dev/null; then \
+	  echo "ERROR: complexity base '$$base' is not in this checkout; fetch it (in CI: actions/checkout with fetch-depth: 0)" >&2; exit 1; \
 	fi; \
 	set -x; $(FALLOW) audit --base "$$base" --only health --max-crap 100000 --worsened error
 
