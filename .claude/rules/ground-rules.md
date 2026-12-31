@@ -11,9 +11,10 @@ paths:
 (`security-core.md`) and [simplest complete solution](code-quality.md#simplest-complete-solution)
 win over rules 5-7.
 
-1. **Keep complexity low.** CI runs `make complexity-check` (ruff for Python,
-   fallow for JS/TS). Fix what you introduce; do not add `noqa` or ignore
-   comments to get past it.
+1. **Keep complexity low.** CI runs `make complexity-check`. fallow fails JS/TS
+   findings you introduce or worsen. ruff fails all Python findings, inherited
+   ones included: baseline those with a per-line `noqa` or per-file ignores.
+   Never use either to pass code you write or worsen; simplify it.
 2. **No source file over 750 lines.** CI: `file-length` in `.claude/ratchets.json`.
    Recorded ceilings only go down.
 3. **Keep it DRY.** See [code-quality.md](code-quality.md#dry-principle-dont-repeat-yourself).

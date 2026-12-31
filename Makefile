@@ -205,9 +205,16 @@ COMPLEXITY_BASE ?= origin/main
 complexity: ## Report code complexity across the whole repo (fallow, JS/TS; report-only)
 	@$(FALLOW) health; rc=$$?; [ $$rc -le 1 ] || exit $$rc  # fallow exits 1 when it reports findings; >1 is a real error
 
-complexity-check: ## Complexity gate: ruff (all Python) + fallow (JS/TS introduced since COMPLEXITY_BASE)
+# No usable base (first push of main: all-zero SHA; no origin/main) means there is
+# nothing to diff against: gate the last commit instead, and say so.
+complexity-check: ## Complexity gate: ruff (all Python) + fallow (JS/TS new or worsened since COMPLEXITY_BASE)
 	$(RUFF) check --select C901,PLR0911,PLR0912,PLR0913,PLR0915 .
-	$(FALLOW) audit --base $(COMPLEXITY_BASE) --only health --max-crap 100000
+	@base='$(COMPLEXITY_BASE)'; \
+	if ! git rev-parse -q --verify "$$base^{commit}" >/dev/null; then \
+	  echo "WARN: complexity base '$$base' not found; comparing against HEAD~1" >&2; base=HEAD~1; \
+	  git rev-parse -q --verify "$$base^{commit}" >/dev/null || { echo "WARN: no parent commit; fallow gate skipped (nothing to compare)" >&2; exit 0; }; \
+	fi; \
+	set -x; $(FALLOW) audit --base "$$base" --only health --max-crap 100000 --worsened error
 
 deps-audit: ## Enforce dependency pinning + 3-day cooldown (see dependency-security.md)
 	@echo "Checking dependency age (≥ 3-day cooldown)..."

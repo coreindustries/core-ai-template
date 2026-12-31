@@ -60,6 +60,45 @@ _check_age() {
   fi
 }
 
+_verify() {
+  # $1=ecosystem $2=package $3=version $4=registry URL $5=jq filter for the
+  # publish time ($v is the version). Fails closed: a lookup that errors or
+  # returns no time is reported as an offender.
+  local published
+  if ! published=$(curl -fsSL "$4" | jq -r --arg v "$3" "$5") || [[ -z "$published" ]]; then
+    OFFENDERS+=("$1: $2@$3 — could not verify its publish time ($4)")
+    return 0
+  fi
+  _check_age "$1" "$2" "$3" "$published"
+}
+
+_toml_pairs() {
+  # Reads a uv.lock, poetry.lock or Cargo.lock on stdin; prints "name version"
+  # per package. $1=cargo skips entries with no source (workspace crates); local
+  # uv packages (the project itself) are on no registry and are skipped too.
+  awk -v kind="${1:-}" '
+    function emit() {
+      if (name != "" && ver != "" && !local_pkg && (kind != "cargo" || sourced)) print name, ver
+      name = ""; ver = ""; local_pkg = 0; sourced = 0
+    }
+    /^\[\[package\]\]/ { emit() }
+    /^name = / { name = $3; gsub(/"/, "", name) }
+    /^version = / { ver = $3; gsub(/"/, "", ver) }
+    /^source = / { sourced = 1; if ($0 ~ /[{] *(editable|virtual|path|directory) *=/) local_pkg = 1 }
+    END { emit() }
+  '
+}
+
+_added_pairs() {
+  # "name version" pairs in $1 now that were not there at the merge base. Compares
+  # whole files, so a version-only bump (unchanged name line) is caught.
+  local base
+  base=$(git merge-base "$BASE_REF" HEAD)
+  comm -13 \
+    <( (git show "$base:$1" 2>/dev/null || true) | _toml_pairs "${2:-}" | sort -u) \
+    <(_toml_pairs "${2:-}" < "$1" | sort -u)
+}
+
 _changed_named() {
   # Changed files with basename $1, at any depth.
   grep -E "(^|/)${1//./\\.}\$" <<< "$CHANGED" || true
@@ -87,60 +126,40 @@ _check_npm() {
       | sub("^(.*/)?node_modules/"; "")
       | select(length > 0)' "$lock" 2>/dev/null | head -1)
     [[ -z "$pkg" ]] && continue
-    local published
-    published=$(curl -fsSL "https://registry.npmjs.org/${pkg}" 2>/dev/null \
-      | jq -r --arg v "$entry" '.time[$v] // empty')
-    [[ -n "$published" ]] && _check_age "npm" "$pkg" "$entry" "$published"
+    _verify npm "$pkg" "$entry" "https://registry.npmjs.org/${pkg}" '.time[$v] // empty'
   done < <(_added_npm "$lock")
 }
 
 _check_pypi() {
-  # $1=a uv.lock or poetry.lock. Parse its newly added (name, version) pairs.
-  local pairs
-  pairs=$(git diff "$BASE_REF"...HEAD -- "$1" 2>/dev/null | awk '
-    /^\+name = / { name=$3; gsub(/"/,"",name) }
-    /^\+version = / { ver=$3; gsub(/"/,"",ver); if (name && ver) print name, ver; name=""; ver="" }
-  ')
+  # $1=a uv.lock or poetry.lock
+  local name ver
   while read -r name ver; do
     [[ -z "$name" || -z "$ver" ]] && continue
-    local published
-    published=$(curl -fsSL "https://pypi.org/pypi/${name}/${ver}/json" 2>/dev/null \
-      | jq -r '.urls[0].upload_time_iso_8601 // empty')
-    [[ -n "$published" ]] && _check_age "pypi" "$name" "$ver" "$published"
-  done <<< "$pairs"
+    _verify pypi "$name" "$ver" "https://pypi.org/pypi/${name}/${ver}/json" \
+      '.urls[0].upload_time_iso_8601 // empty'
+  done < <(_added_pairs "$1")
 }
 
 _check_cargo() {
   # $1=a Cargo.lock
-  local pairs
-  pairs=$(git diff "$BASE_REF"...HEAD -- "$1" 2>/dev/null | awk '
-    /^\+name = / { name=$3; gsub(/"/,"",name) }
-    /^\+version = / { ver=$3; gsub(/"/,"",ver); if (name && ver) print name, ver; name=""; ver="" }
-  ')
+  local name ver
   while read -r name ver; do
     [[ -z "$name" || -z "$ver" ]] && continue
-    local published
-    published=$(curl -fsSL "https://crates.io/api/v1/crates/${name}/${ver}" 2>/dev/null \
-      | jq -r '.version.created_at // empty')
-    [[ -n "$published" ]] && _check_age "crates" "$name" "$ver" "$published"
-  done <<< "$pairs"
+    _verify crates "$name" "$ver" "https://crates.io/api/v1/crates/${name}/${ver}" \
+      '.version.created_at // empty'
+  done < <(_added_pairs "$1" cargo)
 }
 
 _check_gomod() {
   # $1=a go.sum
   local entries
   entries=$(git diff "$BASE_REF"...HEAD -- "$1" 2>/dev/null | grep -E '^\+[^+]' \
-    | awk '{print $1, $2}' | sort -u)
-  while read -r sign line; do
-    local mod="${line% *}" ver="${line#* }"
+    | awk '{sub(/\/go\.mod$/, "", $2); print $1, $2}' | sort -u)
+  local mod ver
+  while read -r mod ver; do
     mod="${mod#+}"
-    # Strip /go.mod suffix if present
-    ver="${ver% */go.mod}"
     [[ -z "$mod" || -z "$ver" ]] && continue
-    local published
-    published=$(curl -fsSL "https://proxy.golang.org/${mod}/@v/${ver}.info" 2>/dev/null \
-      | jq -r '.Time // empty')
-    [[ -n "$published" ]] && _check_age "gomod" "$mod" "$ver" "$published"
+    _verify gomod "$mod" "$ver" "https://proxy.golang.org/${mod}/@v/${ver}.info" '.Time // empty'
   done <<< "$entries"
 }
 
@@ -217,7 +236,7 @@ _check_each go.sum _check_gomod
 _check_github_actions
 
 if [[ ${#OFFENDERS[@]} -gt 0 ]]; then
-  echo "${RED}ERROR:${RESET} dependencies newer than ${MIN_AGE_HOURS}h cooldown:"
+  echo "${RED}ERROR:${RESET} dependencies that fail the ${MIN_AGE_HOURS}h cooldown:"
   for f in "${OFFENDERS[@]}"; do
     echo "  ${YELLOW}✗${RESET} $f"
   done

@@ -15,8 +15,9 @@
   required compatibility; deletion counts are not a success criterion.
 - **Measure complexity, then simplify.** On JS/TS projects run `make complexity`
   (fallow) after implementing; a flagged function is a prompt to simplify or
-  reuse. CI fails newly introduced complexity (`make complexity-check`), not
-  inherited findings, so do not refactor unrelated code.
+  reuse. `make complexity-check` fails new or worsened JS/TS findings and every
+  unbaselined Python one; baseline inherited Python with `noqa` or per-file
+  ignores, never new code.
 - **Keep documentation concise.** Update the existing authoritative document.
   State the decision, rationale, usage and necessary caveats; retain evidence
   needed to verify consequential claims. Link to shared guidance instead of
