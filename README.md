@@ -17,7 +17,7 @@ This template establishes a foundation for projects where AI agents are primary 
 ## Features
 
 ### Context-Optimized Rules System
-- `.claude/rules/` - 17 universal rules: 10 always loaded, 7 loaded only when a matching file is touched
+- `.claude/rules/` - 18 universal rules: 10 always loaded, 8 loaded only when a matching file is touched
 - `.claude/rules-available/` - 11 platform rules, opt-in via `make enable-*`
 - `.claude/references/` - On-demand lookups, loaded by skills when needed
 - Enable only the platform rules your project needs; path-scoped rules load when matching files are touched. See the measured context estimates below.
@@ -672,6 +672,7 @@ core-ai-template/
     │   ├── quality-checks.md    # Quality check requirements
     │   ├── task-management.md   # Task tracking workflow
     │   ├── security-core.md     # Core security (always applies)
+    │   ├── ground-rules.md      # Ten source-code ground rules (path-scoped)
     │   ├── claude-api.md        # Claude API defaults (path-scoped)
     │   ├── runtime-confirmation.md # Prove it works after deploy (path-scoped)
     │   ├── node-error-handling.md  # Process-level Node handlers (path-scoped)

@@ -225,7 +225,7 @@
       "id": "file-length",
       "kind": "file-lines",
       "baseline": 0,
-      "maxLines": 1000,
+      "maxLines": 750,
       "exclude": [
         "**/node_modules/**",
         "**/vendor/**",
@@ -237,7 +237,9 @@
         "scripts/dev/board/board.sh": 2106,
         "scripts/dev/board/tests/board.test.sh": 1915,
         "scripts/dev/board/tests/pr-watch.test.sh": 1083,
-        "scripts/dev/board/tests/issue-watch.test.sh": 1014
+        "scripts/dev/board/tests/issue-watch.test.sh": 1014,
+        "scripts/tests/ratchet.test.mjs": 982,
+        "scripts/eval/tests/run-eval.test.mjs": 977
       }
     },
     {

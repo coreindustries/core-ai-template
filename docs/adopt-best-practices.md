@@ -867,8 +867,9 @@ COOLDOWN_HOURS=72
 
 Wire as a required step before the build stage in CI.
 
-Waiver path: a PR label `security-hotfix-waiver` overrides the gate.
-Auditable; rate-limit via repo settings.
+Waiver path: no in-repo bypass. A repository admin merges an urgent security
+fix over the red check, with the advisory cited in the PR; label it
+`security-hotfix-waiver` for audit.
 
 ### 3.4 SBOM + container signing (if applicable)
 

@@ -16,6 +16,7 @@ All project standards live in `.claude/rules/` — read these files for full det
 | `.claude/rules/quality-checks.md` | Frequent checks, pre-commit, CI/CD |
 | `.claude/rules/task-management.md` | Task tracking, plan discipline |
 | `.claude/rules/security-core.md` | Secrets, database safety, dependencies |
+| `.claude/rules/ground-rules.md` | Ten source-code rules: complexity, file size, reuse, caching, scans |
 
 **Opt-in rules** (symlink from `rules-available/` into `rules/` for your project):
 

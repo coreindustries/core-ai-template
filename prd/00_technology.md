@@ -163,7 +163,8 @@ Swap it for stock Postgres if you are certain you will not want vector search.
 {type_check_command}                 # Type check
 {security_scan_command}              # Security scan
 scripts/scan-secrets.sh --all        # Secret & PII scan
-make complexity                      # Complexity report (fallow, JS/TS; report-only)
+make complexity-check                # Complexity gate (ruff; fallow, new JS/TS findings only)
+make complexity                      # Whole-repo complexity report (fallow; report-only)
 ```
 
 ### Native Apple (if applicable — see `.claude/rules-available/macos.md` and `ios.md`)

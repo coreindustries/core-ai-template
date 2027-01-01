@@ -35,6 +35,7 @@ Path-scoped (`paths:` frontmatter) — loaded only when a matching file is read 
 | `claude-api.md` | Claude API defaults | 284 |
 | `database-migrations.md` | Migration safety | 2,608 |
 | `dependency-security.md` | Pinning, audits, lockfiles | 2,336 |
+| `ground-rules.md` | Ten source-code ground rules | 480 |
 | `node-error-handling.md` | Process-level Node handlers, timers | 539 |
 | `runtime-confirmation.md` | Prove the feature fires in the running system | 435 |
 | `testing.md` | Tests that prove something | 1,812 |

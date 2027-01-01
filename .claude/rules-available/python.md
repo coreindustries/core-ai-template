@@ -73,7 +73,8 @@ target-version = "py312"
 line-length = 100
 
 [tool.ruff.lint]
-select = ["E", "F", "W", "I", "N", "UP", "S", "B", "A", "C4", "SIM", "TCH", "RUF"]
+select = ["E", "F", "W", "I", "N", "UP", "S", "B", "A", "C4", "SIM", "TCH", "RUF",
+          "C901", "PLR0911", "PLR0912", "PLR0913", "PLR0915"]
 
 [tool.mypy]
 python_version = "3.12"
@@ -376,6 +377,7 @@ uv run ruff check --fix . && uv run ruff format . && uv run mypy .
 | `S` | bandit | Security issues |
 | `B` | bugbear | Common bugs and design issues |
 | `SIM` | simplify | Simplifiable code |
+| `C901`, `PLR09xx` | complexity | Too many branches, returns, arguments, statements |
 | `TCH` | type-checking | Move imports to TYPE_CHECKING block |
 
 ## 8. Database (SQLAlchemy 2.0)

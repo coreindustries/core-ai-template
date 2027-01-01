@@ -38,6 +38,7 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          fetch-depth: 0  # the complexity gate compares against the base commit
           persist-credentials: false
 
       # Line cap, project-brief-before-code and the other ratchets
@@ -52,6 +53,19 @@ jobs:
         run: |
           node --test 'scripts/tests/*.test.mjs'
           node --test 'scripts/eval/tests/*.test.mjs'
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.12.15"
+          enable-cache: true
+          cache-dependency-glob: "uv.lock"
+
+      # ruff (Python) and fallow (JS/TS), versions pinned in the Makefile.
+      - name: Complexity gate
+        run: make complexity-check COMPLEXITY_BASE="$COMPLEXITY_BASE"
+        env:
+          COMPLEXITY_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
 
       - name: Setup {language}
         # Python example:
@@ -188,13 +202,8 @@ jobs:
         env:
           BASE_REF: origin/${{ github.event.pull_request.base.ref }}
         run: bash scripts/assert-dependency-age.sh
-        # Waiver: apply the `security-hotfix-waiver` label to bypass this
-        # check for a published CVE/GHSA fix. See dependency-security.md Rule 2.
-      - name: Waiver check
-        if: contains(github.event.pull_request.labels.*.name, 'security-hotfix-waiver')
-        run: |
-          echo "::notice::3-day cooldown waived via security-hotfix-waiver label."
-          echo "Verify the PR description cites a GHSA/CVE ID and justification."
+        # No in-repo bypass: an urgent CVE/GHSA fix is merged by a repository
+        # admin over the red check. See dependency-security.md Rule 2.
 
   # ============================================================================
   # Quality Gate 3d: Database Migration Conventions
